@@ -162,6 +162,22 @@ function addPlayer(room: Room, name: string): Player {
   return p;
 }
 
+/** A player leaves for good: hand the host role on straight away, and close the room if it's empty. */
+function leaveRoom(room: Room, player: Player) {
+  room.players.delete(player.id);
+  player.sockets.clear();
+  if (room.players.size === 0) {
+    stopTimers(room);
+    rooms.delete(room.code);
+    return;
+  }
+  if (room.hostId === player.id) {
+    const players = [...room.players.values()];
+    room.hostId = (players.find((p) => p.sockets.size > 0) ?? players[0]).id;
+  }
+  sendState(room);
+}
+
 function handle(ws: WebSocket, conn: { room?: Room; player?: Player }, msg: ClientMsg) {
   const err = (message: string) => send(ws, { t: 'error', message });
 
@@ -190,6 +206,11 @@ function handle(ws: WebSocket, conn: { room?: Room; player?: Player }, msg: Clie
   }
 
   const { room, player } = conn;
+  if (msg.t === 'leave') {
+    if (room && player) leaveRoom(room, player);
+    conn.room = conn.player = undefined;
+    return;
+  }
   if (!room || !player) return err('Not in a room');
   room.lastActive = Date.now();
   const isHost = room.hostId === player.id;

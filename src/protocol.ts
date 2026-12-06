@@ -7,6 +7,7 @@ export type ClientMsg =
   | { t: 'setCard'; numbers: number[] }
   | { t: 'mark'; n: number; on: boolean }
   | { t: 'claim' }
+  | { t: 'leave' }
   | { t: 'draw' }
   | { t: 'auto'; on: boolean; delay: number }
   | { t: 'target'; pattern: string }

@@ -47,7 +47,6 @@
       <button id="rb-copy" class="link">Copy invite link</button>
       <p class="rb-target">Playing for <b id="rb-target">Line</b></p>
       <ul id="players"></ul>
-      <button id="rb-leave" class="link quiet">Leave room</button>
     </section>
 
     <section id="mycard" class="hud online-only" aria-label="Your card">
@@ -80,7 +79,7 @@
         <div class="console-links">
           <button id="btn-check" class="link local-only">Check a card</button>
           <button id="btn-print" class="link local-only">Print cards</button>
-          <button id="btn-new" class="link host-only">New game</button>
+          <button id="btn-exit" class="link">Exit game</button>
         </div>
         <div class="console-toggles">
           <label class="switch"><input type="checkbox" id="opt-sound" checked /><span>Sound</span></label>
@@ -114,6 +113,12 @@
         <section class="ts-stub">
           <h2>One screen</h2>
           <p>Run the caller on a TV and hand out printed cards.</p>
+          <label class="line-field">Game type
+            <select id="st-local-mode">
+              <option value="75">75-ball</option>
+              <option value="90">90-ball</option>
+            </select>
+          </label>
           <button id="btn-start" class="secondary">Start the caller</button>
         </section>
       </div>
@@ -165,21 +170,6 @@
           <button id="print-go" class="primary">Print</button>
         </div>
         <div class="modal-actions"><button data-close class="link">Close</button></div>
-      </div>
-    </div>
-
-    <div id="modal-new" class="modal">
-      <div class="panel">
-        <h2>New game</h2>
-        <div class="choice-list">
-          <label class="choice"><input type="radio" name="mode" value="75" checked /> <span><b>75-ball</b> 5×5 cards with a free middle square</span></label>
-          <label class="choice"><input type="radio" name="mode" value="90" /> <span><b>90-ball</b> UK-style tickets, three rows of five</span></label>
-        </div>
-        <label class="choice local-only"><input type="checkbox" id="new-deck" /> <span>Use a new card deck. Cards you've already printed won't match it.</span></label>
-        <div class="modal-actions">
-          <button data-close class="link">Cancel</button>
-          <button id="new-go" class="primary">Start new game</button>
-        </div>
       </div>
     </div>
 

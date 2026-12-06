@@ -76,6 +76,9 @@ export class Net {
   }
 
   leave() {
+    // Tell the server we're gone for good (not just disconnected), then drop the connection.
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'leave' }));
+    this.outbox = [];
     this.session = null;
     sessionStorage.removeItem(SESSION_KEY);
     this.ws?.close();

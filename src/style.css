@@ -55,7 +55,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 :focus-visible { outline: 2px solid var(--bulb); outline-offset: 2px; }
 .link { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-color: var(--line); font-size: 14px; }
 .link:hover { text-decoration-color: currentColor; }
-.link.quiet { color: var(--muted); font-size: 13px; }
 
 input, select { font: inherit; color: inherit; min-width: 0; }
 .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-size: 14px; }
@@ -206,11 +205,6 @@ input, select { font: inherit; color: inherit; min-width: 0; }
 .form-row .line-field input { width: 110px; }
 .modal-actions { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin-top: 26px; flex-wrap: wrap; }
 .modal-actions .spacer { flex: 1; }
-.choice-list { display: flex; flex-direction: column; margin: 18px 0 14px; border-top: 1px solid var(--ink-soft); }
-.choice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; cursor: pointer; color: var(--print-soft); font-size: 14px; }
-.choice-list .choice { border-bottom: 1px solid var(--ink-soft); }
-.choice b { display: block; color: var(--print); font-size: 16px; }
-.choice input { accent-color: var(--ink); margin-top: 4px; }
 
 /* start: a ticket with a tear-off stub */
 .ticket-sheet {
@@ -228,6 +222,7 @@ input, select { font: inherit; color: inherit; min-width: 0; }
 .ts-stub { padding: 38px 30px 32px; border-left: 2px dashed var(--ink-soft); display: flex; flex-direction: column; gap: 12px; }
 .ts-stub p { color: var(--print-soft); }
 .ts-stub .secondary { align-self: flex-start; margin-top: 6px; }
+.ts-stub .line-field { align-self: flex-start; }
 .ticket-sheet .wordmark.big { color: var(--ink); font-size: clamp(42px, 6vw, 64px); }
 .lede { margin: 10px 0 30px; font-size: 17px; color: var(--print-soft); max-width: 40ch; }
 .ts-main h2 { margin-bottom: 14px; }

@@ -14,7 +14,8 @@ import { Online } from './online';
 type Phase = 'idle' | 'spinning' | 'parking' | 'settling' | 'dooropen' | 'rolling' | 'revealing';
 
 interface Settings { sound: boolean; voice: boolean; nicknames: boolean; autoDelay: number }
-interface Saved { mode: Mode; deck: string; called: number[]; settings: Settings }
+/** active = a caller-only game is in progress, so a refresh goes straight back to it. */
+interface Saved { mode: Mode; deck: string; called: number[]; settings: Settings; active?: boolean }
 
 const STORE_KEY = 'bingo-cage-3d';
 const FIXED = 1 / 120;
@@ -42,6 +43,8 @@ class App {
   deck = randomDeckCode();
   called: number[] = [];
   settings: Settings = { sound: true, voice: true, nicknames: true, autoDelay: 8 };
+  /** A caller-only (local) game is running. */
+  private localActive = false;
   auto = false;
   private autoTimer = 0;
 
@@ -84,6 +87,8 @@ class App {
     this.bindUI();
     this.newGame(this.mode, this.called);
     this.onlineCtl = new Online(this);
+    // Refreshed mid caller-only game: go straight back to it.
+    if (this.localActive && !this.online) ui.$('start').classList.remove('open');
     requestAnimationFrame(this.frame);
   }
 
@@ -97,6 +102,7 @@ class App {
       this.deck = s.deck || this.deck;
       this.called = Array.isArray(s.called) ? s.called.filter((n) => n >= 1 && n <= this.mode) : [];
       this.settings = { ...this.settings, ...s.settings };
+      this.localActive = !!s.active;
     } catch {
       /* ignore corrupt storage */
     }
@@ -104,7 +110,7 @@ class App {
 
   private save() {
     if (this.online) return;
-    const s: Saved = { mode: this.mode, deck: this.deck, called: this.called, settings: this.settings };
+    const s: Saved = { mode: this.mode, deck: this.deck, called: this.called, settings: this.settings, active: this.localActive };
     localStorage.setItem(STORE_KEY, JSON.stringify(s));
   }
 
@@ -645,10 +651,27 @@ class App {
     this.sfx.setMuted(!s.sound);
     this.sfx.voiceOn = s.voice;
 
+    const localMode = ui.$<HTMLSelectElement>('st-local-mode');
+    localMode.value = String(this.mode);
     ui.$('btn-start').onclick = () => {
       this.sfx.unlock();
-      ui.$('start').classList.remove('open');
       speechSynthesis?.getVoices();
+      // Always a fresh game of the chosen type (the card deck is kept, so printed cards still match).
+      this.localActive = true;
+      this.newGame(localMode.value === '90' ? 90 : 75, []);
+      ui.$('start').classList.remove('open');
+    };
+    ui.$('btn-exit').onclick = () => {
+      // In a room, exiting means leaving it (the game carries on for everyone else).
+      if (this.online) return this.onlineCtl?.exitRoom();
+      if (this.called.length && !confirm('End this game and go back to the start? The called numbers will be cleared.')) return;
+      this.auto = false;
+      chk('opt-auto').checked = false;
+      clearTimeout(this.autoTimer);
+      this.localActive = false;
+      this.newGame(this.mode, []);
+      localMode.value = String(this.mode);
+      ui.$('start').classList.add('open');
     };
     ui.$('btn-draw').onclick = () => this.draw();
     chk('opt-sound').onchange = (e) => {
@@ -722,26 +745,6 @@ class App {
       const from = Math.max(1, Number(chk('print-from').value) || 1);
       const count = Math.max(1, Math.min(200, Number(chk('print-count').value) || 12));
       ui.printCards(this.mode, this.deck, from, count);
-    };
-
-    ui.$('btn-new').onclick = () => {
-      (document.querySelector(`input[name=mode][value="${this.mode}"]`) as HTMLInputElement).checked = true;
-      chk('new-deck').checked = false;
-      open('modal-new');
-    };
-    ui.$('new-go').onclick = () => {
-      if (this.onlineCtl?.newGameHandler()) {
-        closeAll();
-        return;
-      }
-      const mode = Number((document.querySelector('input[name=mode]:checked') as HTMLInputElement).value) as Mode;
-      if (chk('new-deck').checked) this.deck = randomDeckCode();
-      closeAll();
-      this.auto = false;
-      chk('opt-auto').checked = false;
-      clearTimeout(this.autoTimer);
-      this.newGame(mode, []);
-      ui.toast(`New ${mode}-ball game started with card deck ${this.deck}`);
     };
 
     addEventListener('keydown', (e) => {

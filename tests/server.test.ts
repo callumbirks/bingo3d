@@ -91,12 +91,26 @@ pip.send({ t: 'claim' }); await wait(80);
 const lastEvt = [...pip.msgs].reverse().find((m) => m.t === 'winner' || m.t === 'falseCall');
 check(lastEvt?.t === 'falseCall' || host.state!.room.called.length === 75, 'dabbing uncalled numbers does not fake a full house');
 
-// New game resets.
-host.send({ t: 'newGame', mode: 90 }); await wait(80);
-const r = host.state!.room;
-check(r.mode === 90 && r.called.length === 0 && !r.locked && r.gameId === 2 && host.state!.you.card === null, 'new 90-ball game resets room and clears 75-ball cards');
+// Leaving: the host's role passes on at once; a player who leaves is gone from the list.
+const extra = new Client(); await extra.ready;
+extra.send({ t: 'join', code, name: 'Extra' }); await wait(80);
+host.send({ t: 'leave' }); await wait(80);
+check(pip.state?.room.hostId !== host.state?.you.id && pip.state?.room.players.every((p) => p.name !== 'Hana'), 'host leaving hands host role on and removes them');
+const newHost = pip.state!.room.hostId === pip.state!.you.id ? pip : extra;
 
-for (const c of [host, pip, pip2]) c.ws.close();
+// New game resets (sent by whoever is host now).
+newHost.send({ t: 'newGame', mode: 90 }); await wait(80);
+const r = newHost.state!.room;
+check(r.mode === 90 && r.called.length === 0 && !r.locked && r.gameId === 2 && newHost.state!.you.card === null, 'new 90-ball game resets room and clears 75-ball cards');
+
+extra.send({ t: 'leave' }); await wait(80);
+check(pip.state?.room.players.length === 1, 'player leaving is removed from the room');
+pip.send({ t: 'leave' }); await wait(50);
+const probe = new Client(); await probe.ready;
+probe.send({ t: 'join', code, name: 'Late' }); await wait(80);
+check(probe.last('error')?.message.includes('No room'), 'room closes when the last player leaves');
+
+for (const c of [host, pip, pip2, extra, probe]) c.ws.close();
 server.close();
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 process.exit(failures ? 1 : 0);

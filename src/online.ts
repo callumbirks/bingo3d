@@ -118,11 +118,6 @@ export class Online {
         prompt('Copy this invite link:', url);
       }
     };
-    $('rb-leave').onclick = () => {
-      if (!confirm('Leave this room?')) return;
-      this.net.leave();
-      location.href = location.pathname;
-    };
 
     // Dabbing: tap a number on your card.
     $('mc-card').addEventListener('click', (e) => {
@@ -182,12 +177,18 @@ export class Online {
     });
   }
 
-  /** New game in online mode goes through the server (called by main's New-game dialog). */
-  newGameHandler(): boolean {
-    if (!this.app.online) return false;
-    const mode = Number((document.querySelector('input[name=mode]:checked') as HTMLInputElement).value) as Mode;
-    this.net.send({ t: 'newGame', mode });
-    return true;
+  /** Exit game, online: leave the room for good. The game carries on for everyone else. */
+  exitRoom() {
+    const others = (this.room?.players.length ?? 1) - 1;
+    const msg = this.isHost() && others > 0
+      ? 'Leave this room? The game carries on for everyone else, and someone else takes over drawing the balls.'
+      : others > 0
+        ? 'Leave this room? The game carries on without you. You can rejoin with the code, but you’ll get a new card.'
+        : 'Leave this room? You’re the only one here, so the room will close.';
+    if (!confirm(msg)) return;
+    this.net.leave();
+    // Give the leave message a moment to go out before the page reloads.
+    setTimeout(() => (location.href = location.pathname), 150);
   }
 
   private mode(): Mode {
