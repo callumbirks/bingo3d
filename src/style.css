@@ -234,6 +234,20 @@ input, select { font: inherit; color: inherit; min-width: 0; }
 .code-input { text-transform: uppercase; letter-spacing: 0.3em; font-stretch: 125%; font-weight: 850 !important; }
 .st-error { color: #c0261d; font-size: 14px; font-weight: 600; min-height: 1.4em; margin-top: 14px; }
 
+/* after a win (host) */
+.win-options { display: grid; grid-template-columns: 1fr 1fr; margin-top: 22px; border-top: 1px solid var(--ink-soft); }
+.win-options section { display: flex; flex-direction: column; gap: 12px; padding: 18px 22px 4px 0; }
+.win-options section + section { padding: 18px 0 4px 22px; border-left: 1px solid var(--ink-soft); }
+.win-options h3 { font-stretch: 112%; font-weight: 800; font-size: 18px; }
+.win-options p { font-size: 14px; color: var(--print-soft); }
+.win-options .line-field { align-self: flex-start; }
+.win-options button { align-self: flex-start; margin-top: auto; }
+@media (max-width: 560px) {
+  .win-options { grid-template-columns: 1fr; }
+  .win-options section, .win-options section + section { padding: 18px 0 4px; border-left: 0; }
+  .win-options section + section { border-top: 1px solid var(--ink-soft); margin-top: 14px; }
+}
+
 /* check result */
 #check-result .verdict { font-stretch: 112%; font-weight: 800; font-size: 24px; margin: 4px 0 14px; color: var(--print); }
 #check-result .verdict.win { color: var(--ink); }

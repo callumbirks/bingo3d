@@ -33,6 +33,7 @@ export class Online {
   private knownPlayers = new Set<string>();
   private picks: number[] = [];
   private claimCooldown = 0;
+  private winTimer = 0;
 
   constructor(private app: AppApi) {
     this.net.onMessage = (m) => this.onMessage(m);
@@ -146,6 +147,17 @@ export class Online {
 
     $('mc-edit').onclick = () => this.openPicker();
 
+    // After-win choices (host)
+    $('win-again').onclick = () => {
+      this.net.send({ t: 'newGame', mode: $<HTMLSelectElement>('win-mode').value === '90' ? 90 : 75 });
+      $('modal-win').classList.remove('open');
+    };
+    $('win-keep').onclick = () => {
+      const pattern = $<HTMLSelectElement>('win-pattern').value;
+      if (pattern !== this.room?.target) this.net.send({ t: 'target', pattern });
+      $('modal-win').classList.remove('open');
+    };
+
     // Host controls reuse the caller's control panel.
     const auto = $<HTMLInputElement>('opt-auto');
     const delay = $<HTMLInputElement>('opt-delay');
@@ -175,6 +187,19 @@ export class Online {
       }
       this.renderPicker();
     });
+  }
+
+  /** Host only: after a win, play a new round or keep this one going. */
+  private openWinDialog(name: string, pattern: string, me: boolean) {
+    const room = this.room;
+    if (!room || !this.isHost()) return;
+    $('win-title').textContent = `${me ? 'You have' : `${name} has`} ${patternPhrase(pattern)}`;
+    $<HTMLSelectElement>('win-mode').value = String(room.mode);
+    // Default to the next pattern up (a line, then full house); stay on the last one.
+    const i = room.patterns.indexOf(room.target);
+    const next = room.patterns[Math.min(i + 1, room.patterns.length - 1)];
+    $('win-pattern').innerHTML = room.patterns.map((p) => `<option${p === next ? ' selected' : ''}>${esc(p)}</option>`).join('');
+    $('modal-win').classList.add('open');
   }
 
   /** Exit game, online: leave the room for good. The game carries on for everyone else. */
@@ -213,6 +238,9 @@ export class Online {
       case 'winner': {
         const me = m.playerId === this.you?.id;
         this.app.celebrate(me ? `You have ${patternPhrase(m.pattern)}!` : `${m.name} has ${patternPhrase(m.pattern)}`);
+        // Once the celebration has had its moment, ask the host what happens next.
+        clearTimeout(this.winTimer);
+        this.winTimer = window.setTimeout(() => this.openWinDialog(m.name, m.pattern, me), 4200);
         break;
       }
       case 'falseCall': {
@@ -239,7 +267,14 @@ export class Online {
 
   private onState(room: RoomState, you: { id: string; card: Card | null; marks: number[] }) {
     const firstState = !this.room;
+    const newRound = !firstState && room.gameId !== this.room!.gameId;
     this.room = room;
+    if (newRound) {
+      clearTimeout(this.winTimer);
+      $('modal-win').classList.remove('open');
+      toast(`New round of ${room.mode}-ball. ${you.card ? 'You can change your numbers until the first ball.' : 'Choose your numbers.'}`);
+      this.app.sfx.blip(true);
+    }
     this.you = you;
     this.marks = new Set(you.marks);
     document.body.classList.toggle('host', room.hostId === you.id);
@@ -281,7 +316,7 @@ export class Online {
 
     this.renderCardPanel();
     // First time in a fresh room with no card yet: open the picker so people see the choice.
-    if (firstState && !you.card && !room.locked) this.openPicker();
+    if ((firstState || newRound) && !you.card && !room.locked) this.openPicker();
   }
 
   // ------------------------------------------------------------ my card

@@ -146,6 +146,32 @@
       </div>
     </div>
 
+    <div id="modal-win" class="modal">
+      <div class="panel">
+        <h2 id="win-title">Sam has a line</h2>
+        <p>Start a new round with everyone in the room, or carry on with this one.</p>
+        <div class="win-options">
+          <section>
+            <h3>Play again</h3>
+            <p>Clears the board and everyone's dabs. Players can change their numbers before the first ball.</p>
+            <label class="line-field">Game type
+              <select id="win-mode">
+                <option value="75">75-ball</option>
+                <option value="90">90-ball</option>
+              </select>
+            </label>
+            <button id="win-again" class="primary">Play again</button>
+          </section>
+          <section>
+            <h3>Keep going</h3>
+            <p>Same round, same cards. Pick what people are playing for next.</p>
+            <label class="line-field">Playing for <select id="win-pattern"></select></label>
+            <button id="win-keep" class="secondary">Keep playing</button>
+          </section>
+        </div>
+      </div>
+    </div>
+
     <div id="modal-check" class="modal">
       <div class="panel">
         <h2>Check a card</h2>
