@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CAGE } from './constants';
+import { CAGE, PHYS } from './constants';
 
 const { apothem: A, length: L, wall: T, hole: H, sides: N } = CAGE;
 const FACE = 2 * A * Math.tan(Math.PI / N); // inner face width
@@ -44,7 +44,7 @@ export class Cage {
     this.body = world.createRigidBody(
       RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, CAGE.axisY, 0),
     );
-    const mat = (d: RAPIER.ColliderDesc) => d.setFriction(0.55).setRestitution(0.3);
+    const mat = (d: RAPIER.ColliderDesc) => d.setFriction(PHYS.wallFriction).setRestitution(PHYS.wallRestitution);
     const box = (hx: number, hy: number, hz: number, pos: THREE.Vector3, q: THREE.Quaternion) =>
       world.createCollider(
         mat(RAPIER.ColliderDesc.cuboid(hx, hy, hz))
@@ -74,10 +74,12 @@ export class Cage {
     this.door = door!;
 
     // Lifting fins along each inner corner (they make the balls tumble rather than slide).
-    const finH = 0.13;
+    const finH = PHYS.finHeight;
+    const fins: number[] = [];
     for (let i = 1; i < N - 1; i++) {
       // (no fins on the two corners beside the door, or they'd dam balls away from it)
       const th = ((i + 0.5) * TAU) / N;
+      fins.push(th);
       box(L / 2, finH / 2, 0.012, facePoint(th, 0, 0, CORNER_R - finH / 2 + 0.01), qx(th));
     }
 
@@ -116,14 +118,14 @@ export class Cage {
       hopper.push(top);
     }
 
-    this.buildVisual(hopper);
+    this.buildVisual(hopper, fins);
     this.group.position.set(0, CAGE.axisY, 0);
     scene.add(this.group);
   }
 
   // ---------------------------------------------------------------- visuals
 
-  private buildVisual(hopper: THREE.Vector3[][]) {
+  private buildVisual(hopper: THREE.Vector3[][], fins: number[]) {
     const chrome = new THREE.MeshStandardMaterial({ color: 0xe8e8ee, metalness: 1, roughness: 0.16 });
     const brass = new THREE.MeshStandardMaterial({ color: 0xd9a940, metalness: 1, roughness: 0.28 });
     const segs: { a: THREE.Vector3; b: THREE.Vector3; r: number; brass?: boolean }[] = [];
@@ -152,6 +154,15 @@ export class Cage {
       for (let i = 0; i < N; i++) {
         const th = ((i + 0.5) * TAU) / N;
         seg(new THREE.Vector3(s * L / 2, 0, 0), facePoint(th, s * L / 2, 0, CORNER_R), bar, true);
+      }
+    }
+    // Lifting paddles: a brass ladder along each corner (matches the fin colliders)
+    const finIn = CORNER_R - PHYS.finHeight;
+    for (const th of fins) {
+      seg(facePoint(th, -L / 2, 0, finIn), facePoint(th, L / 2, 0, finIn), bar, true);
+      for (let k = 0; k <= 6; k++) {
+        const x = -L / 2 + (k * L) / 6;
+        seg(facePoint(th, x, 0, finIn), facePoint(th, x, 0, CORNER_R), wire * 1.3, true);
       }
     }
     // Door frame
@@ -370,11 +381,13 @@ export class Cage {
   /** Random spawn positions inside the drum (world space, assumes angle = 0). */
   static spawnPoints(count: number, r: number): THREE.Vector3[] {
     const pts: THREE.Vector3[] = [];
-    const step = r * 2.25;
+    const step = r * 2.08;
+    // Stay clear of the lifting paddles that reach in from the corners.
+    const maxR = CORNER_R - PHYS.finHeight - r - 0.02;
     for (let x = -L / 2 + r + 0.05; x <= L / 2 - r - 0.05; x += step)
-      for (let y = -A + r + 0.15; y <= A - r - 0.05; y += step)
-        for (let z = -A + r + 0.05; z <= A - r - 0.05; z += step)
-          if (Math.hypot(y, z) < A - r - 0.06) pts.push(new THREE.Vector3(x, y + CAGE.axisY, z));
+      for (let y = -maxR; y <= maxR; y += step)
+        for (let z = -maxR; z <= maxR; z += step)
+          if (Math.hypot(y, z) < maxR) pts.push(new THREE.Vector3(x, y + CAGE.axisY, z));
     // prefer lower points so balls start as a pile
     pts.sort((p, q) => p.y - q.y + (Math.random() - 0.5) * 0.4);
     return pts.slice(0, count);

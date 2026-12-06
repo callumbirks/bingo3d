@@ -8,6 +8,18 @@ export class Sfx {
   private lastClack = 0;
   muted = false;
   voiceOn = true;
+  /** Pre-generated voice clips (public/voice/manifest.json); null = none, use the browser voice. */
+  private clips: Set<string> | null = null;
+  private clipCache = new Map<string, Promise<AudioBuffer | null>>();
+
+  constructor() {
+    fetch('/voice/manifest.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((m: { files?: string[] } | null) => {
+        if (m?.files?.length) this.clips = new Set(m.files);
+      })
+      .catch(() => {});
+  }
 
   /** Must be called from a user gesture before sounds will play. */
   unlock() {
@@ -293,8 +305,48 @@ export class Sfx {
     this.note(high ? 1320 : 880, this.ctx!.currentTime, 0.12, 'sine', 0.08);
   }
 
+  private clip(file: string): Promise<AudioBuffer | null> {
+    let p = this.clipCache.get(file);
+    if (!p) {
+      p = fetch(`/voice/${file}`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((b) => this.ctx!.decodeAudioData(b))
+        .catch(() => null);
+      this.clipCache.set(file, p);
+    }
+    return p;
+  }
+
+  private callFile(n: number, withNickname: boolean) {
+    return `${withNickname ? 'call' : 'num'}-${n}.mp3`;
+  }
+
+  /** Start downloading a number's clip ahead of the reveal. */
+  prepareCall(n: number, withNickname: boolean) {
+    const f = this.callFile(n, withNickname);
+    if (this.ctx && this.clips?.has(f)) void this.clip(f);
+  }
+
+  /** Call a number: the generated clip if there is one, otherwise the browser's voice. */
+  callNumber(n: number, withNickname: boolean, fallbackText: string) {
+    this.say(this.callFile(n, withNickname), fallbackText);
+  }
+
+  /** Play a voice clip by file name, or speak the fallback text if the clip isn't available. */
+  say(file: string, fallbackText: string) {
+    if (this.muted || !this.voiceOn) return;
+    if (!this.ctx || !this.clips?.has(file)) return this.speak(fallbackText);
+    void this.clip(file).then((buf) => {
+      if (!buf) return this.speak(fallbackText);
+      const src = this.ctx!.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.master);
+      src.start();
+    });
+  }
+
   speak(text: string) {
-    if (this.muted || !this.voiceOn || !('speechSynthesis' in window)) return;
+    if (!text || this.muted || !this.voiceOn || !('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     const voices = speechSynthesis.getVoices();

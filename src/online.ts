@@ -217,6 +217,7 @@ export class Online {
       case 'falseCall': {
         const me = m.playerId === this.you?.id;
         this.app.sfx.sad();
+        setTimeout(() => this.app.sfx.say('false.mp3', ''), 1800);
         toast(me ? '🙈 Not quite! Check your card again.' : `🙈 ${m.name} called a false BINGO!`);
         break;
       }

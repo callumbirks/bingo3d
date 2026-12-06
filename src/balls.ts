@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { BALL_R } from './constants';
+import { BALL_R, PHYS } from './constants';
 import { ballColor, letterFor, type Mode } from './bingo';
 
 /** Collision groups: (membership << 16) | filter. Balls are group 2; a "ghost" only touches the world. */
@@ -98,7 +98,7 @@ export function createBallBody(world: RAPIER.World, pos: THREE.Vector3): RAPIER.
       .setAngularDamping(0.25),
   );
   world.createCollider(
-    RAPIER.ColliderDesc.ball(BALL_R).setDensity(1).setFriction(0.3).setRestitution(0.45).setCollisionGroups(GROUP_BALL),
+    RAPIER.ColliderDesc.ball(BALL_R).setDensity(1).setFriction(PHYS.ballFriction).setRestitution(PHYS.ballRestitution).setCollisionGroups(GROUP_BALL),
     body,
   );
   return body;

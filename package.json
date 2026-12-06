@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "start": "tsx server/index.ts",
-    "test": "tsx tests/server.test.ts"
+    "test": "tsx tests/server.test.ts",
+    "voices": "tsx scripts/voices.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

@@ -30,6 +30,18 @@ memory, so restarting the server ends them.
 Fly.io, a VPS). It needs WebSockets and a single long-running process, not serverless functions.
 Friends on the same Wi-Fi can use `npm run dev` with the "Network" address it prints.
 
+## Caller voice (optional, about $0.20 once)
+
+By default the browser's built-in voice reads the calls ("Legs eleven... 11"). For a proper caller
+voice, generate the clips once with OpenRouter text-to-speech:
+
+1. Copy `.env.example` to `.env` and set `OPENROUTER_API_KEY`.
+2. `npm run voices -- --dry-run` lists the 182 clips (about 2,100 characters).
+3. `npm run voices` writes them to `public/voice/`. Commit that folder so your deployment has it.
+
+The default is ElevenLabs v3 with the British "george" voice. Change it with `TTS_MODEL` / `TTS_VOICE`
+in `.env`, then run `npm run voices -- --force`. Your key is only used by this script, never by the site.
+
 ## Deploying on Dokploy
 
 1. Push this folder to a Git repo, then in Dokploy create an **Application** from it.
@@ -68,6 +80,8 @@ Press **F** for fullscreen. Good for a TV or a screen share.
 | `src/bingo.ts` | Modes, colours, traditional calls, seeded card generation and checking |
 | `src/audio.ts` | All SFX synthesised with WebAudio + speech synthesis for calls |
 | `src/confetti.ts` | 2D confetti overlay |
+| `scripts/voices.ts` | One-off generator for the caller's voice clips (OpenRouter TTS) |
+| `scripts/cage-bench.ts` | Headless benchmark for tuning how the cage tumbles the balls |
 
 ### How a ball is picked
 

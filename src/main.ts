@@ -7,7 +7,7 @@ import { Sfx } from './audio';
 import { Confetti } from './confetti';
 import { createBallBody, createBallMesh, disposeBall, setBallTextureRes, GROUP_BALL, GROUP_GHOST, type Ball } from './balls';
 import { ballColor, randomDeckCode, spokenCall, type Mode } from './bingo';
-import { BALL_R, CAGE, CHUTE, RACK, REVEAL_SPOT, CAM_WIDE, CAM_CLOSE } from './constants';
+import { BALL_R, CAGE, CHUTE, PHYS, RACK, REVEAL_SPOT, CAM_WIDE, CAM_CLOSE } from './constants';
 import * as ui from './ui';
 import { Online } from './online';
 
@@ -32,7 +32,7 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 interface Tween { t: number; dur: number; fn: (k: number) => void; done?: () => void }
 
 class App {
-  world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world = new RAPIER.World({ x: 0, y: -PHYS.gravity, z: 0 });
   stage: Stage;
   cage: Cage;
   sfx = new Sfx();
@@ -421,6 +421,7 @@ class App {
     this.revealFinalQ.copy(o.quaternion);
     this.revealDone = { moment: false, hold: false };
     this.setPhase('revealing');
+    this.sfx.prepareCall(b.n, this.settings.nicknames);
     document.body.classList.add('cinematic');
     this.sfx.whoosh(1.0);
     setTimeout(() => this.sfx.drumroll(T_REVEAL - 0.75), 650);
@@ -506,7 +507,8 @@ class App {
     const c = ballColor(this.mode, n);
     this.confetti.burst(x, y, 200, [c, c, '#ffd23f', '#ffffff', '#ff4f79', '#3bceac']);
     setTimeout(() => this.confetti.rain(80), 250);
-    setTimeout(() => this.sfx.speak(spokenCall(this.mode, n, this.settings.nicknames)), 450);
+    const nick = this.settings.nicknames;
+    setTimeout(() => this.sfx.callNumber(n, nick, spokenCall(n, nick)), 450);
   }
 
   shiftRack() {
@@ -606,7 +608,7 @@ class App {
       b.mesh.quaternion.set(q.x, q.y, q.z, q.w);
       const v = body.linvel();
       v3.set(v.x, v.y, v.z);
-      const dv = v3.distanceTo(b.prevVel) - 9.81 * dt;
+      const dv = v3.distanceTo(b.prevVel) - PHYS.gravity * dt;
       b.prevVel.copy(v3);
       if (dv > best) best = dv;
     }
@@ -758,7 +760,7 @@ class App {
     this.confetti.cannons(260);
     setTimeout(() => this.confetti.cannons(180), 700);
     setTimeout(() => this.confetti.rain(250), 1300);
-    setTimeout(() => this.sfx.speak(`Bingo! ${sub.replace('·', '.')}`), 2200);
+    setTimeout(() => this.sfx.say('bingo.mp3', `Bingo! ${sub.replace('·', '.')}`), 2200);
     this.auto = false;
     ui.$<HTMLInputElement>('opt-auto').checked = false;
   }

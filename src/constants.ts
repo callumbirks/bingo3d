@@ -2,6 +2,21 @@ import * as THREE from 'three';
 
 export const BALL_R = 0.1;
 
+/**
+ * Physics tuning. The scene is about 5x real size (20cm balls), so gravity is scaled up
+ * to make the balls fall and tumble at the speed real ones would.
+ */
+export const PHYS = {
+  // Tuned with scripts/cage-bench.ts: slow enough that balls never get pinned to the wall
+  // (centrifuging), bouncy like real plastic balls, with tall paddles to lift and throw them.
+  gravity: 25,
+  wallFriction: 0.3,
+  wallRestitution: 0.7,
+  ballFriction: 0.15,
+  ballRestitution: 0.8,
+  finHeight: 0.3,
+};
+
 /** Octagonal drum, axis along world X. */
 export const CAGE = {
   axisY: 1.7,
@@ -10,7 +25,7 @@ export const CAGE = {
   wall: 0.12, // collider thickness
   hole: 0.33, // square door opening (~1.65 ball diameters)
   sides: 12,
-  maxOmega: 5.2, // rad/s while spinning
+  maxOmega: 3.5, // rad/s while spinning (~0.56 turns/s)
 };
 
 /** Ramp from under the door down to the presentation tray (towards +Z / camera). */

@@ -42,12 +42,9 @@ export const NICKNAMES: Record<number, string> = {
   86: 'Between the sticks', 87: 'Torquay in Devon', 88: 'Two fat ladies', 89: 'Nearly there', 90: 'Top of the shop',
 };
 
-export function spokenCall(mode: Mode, n: number, withNickname: boolean): string {
-  const nick = withNickname ? `${NICKNAMES[n]}... ` : '';
-  if (mode === 75) return `${nick}${letterFor(mode, n)}... ${n}.`;
-  if (n < 10) return `${nick}on its own, number ${n}.`;
-  const s = String(n);
-  return `${nick}${s[0]} and ${s[1]}... ${n}.`;
+/** What the caller says: the nickname (optional) and the number. No letters. */
+export function spokenCall(n: number, withNickname: boolean): string {
+  return withNickname ? `${NICKNAMES[n]}... ${n}.` : `${n}.`;
 }
 
 // ---------- seeded randomness ----------
