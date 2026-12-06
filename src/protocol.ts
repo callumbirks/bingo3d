@@ -1,0 +1,47 @@
+// Messages between the browser and the room server.
+import type { Card, Mode } from './bingo';
+
+export type ClientMsg =
+  | { t: 'create'; name: string; mode: Mode }
+  | { t: 'join'; code: string; name?: string; token?: string }
+  | { t: 'setCard'; numbers: number[] }
+  | { t: 'mark'; n: number; on: boolean }
+  | { t: 'claim' }
+  | { t: 'draw' }
+  | { t: 'auto'; on: boolean; delay: number }
+  | { t: 'target'; pattern: string }
+  | { t: 'newGame'; mode: Mode };
+
+export interface PlayerInfo {
+  id: string;
+  name: string;
+  connected: boolean;
+  hasCard: boolean;
+  wins: string[];
+}
+
+export interface RoomState {
+  code: string;
+  mode: Mode;
+  gameId: number;
+  hostId: string;
+  /** Balls fully revealed (the one being drawn right now is not included). */
+  called: number[];
+  drawing: boolean;
+  target: string;
+  patterns: string[];
+  auto: boolean;
+  autoDelay: number;
+  players: PlayerInfo[];
+  winners: { name: string; pattern: string; ball: number }[];
+  /** Cards can't be changed once the first ball is drawn. */
+  locked: boolean;
+}
+
+export type ServerMsg =
+  | { t: 'joined'; code: string; playerId: string; token: string }
+  | { t: 'state'; room: RoomState; you: { id: string; card: Card | null; marks: number[] } }
+  | { t: 'draw'; n: number; gameId: number }
+  | { t: 'winner'; playerId: string; name: string; pattern: string }
+  | { t: 'falseCall'; playerId: string; name: string }
+  | { t: 'error'; message: string };

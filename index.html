@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bingo Night</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <canvas id="confetti"></canvas>
+    <div id="flash"></div>
+
+    <header id="topbar" class="hud">
+      <div class="logo">
+        <span class="lb b">B</span><span class="lb i">I</span><span class="lb n">N</span><span class="lb g">G</span><span class="lb o">O</span>
+        <span class="logo-sub">night</span>
+      </div>
+      <div class="stats">
+        <div><span id="count">0</span><small> / <span id="total">75</span> called</small></div>
+        <div class="deck">Deck <b id="deck-code">----</b> · <span id="mode-label">75-ball</span></div>
+      </div>
+    </header>
+
+    <aside id="current" class="hud hidden">
+      <div class="cur-label">Last number</div>
+      <div id="cur-ball"><span id="cur-letter"></span><span id="cur-num"></span></div>
+      <div id="cur-nick"></div>
+      <div id="recent"></div>
+    </aside>
+
+    <div id="reveal">
+      <div id="reveal-num"></div>
+      <div id="reveal-nick"></div>
+    </div>
+
+    <div id="bingo-banner">
+      <div class="bb-text">BINGO!</div>
+      <div class="bb-sub" id="bingo-sub"></div>
+    </div>
+
+    <section id="board-wrap" class="hud">
+      <div id="board"></div>
+    </section>
+
+    <section id="roombar" class="hud online-only">
+      <div class="rb-top">
+        <span class="rb-label">Room</span> <b id="rb-code">----</b>
+        <button id="rb-copy" class="tiny">🔗 Copy invite link</button>
+        <span id="rb-conn" class="conn" title="Connection"></span>
+      </div>
+      <div class="rb-target">Playing for <b id="rb-target">Line</b></div>
+      <ul id="players"></ul>
+      <button id="rb-leave" class="tiny ghost-btn">Leave room</button>
+    </section>
+
+    <section id="mycard" class="hud online-only">
+      <div class="mc-head">
+        <span id="mc-title">Your card</span>
+        <button id="mc-edit" class="tiny">✎ Choose numbers</button>
+      </div>
+      <div id="mc-card"></div>
+      <button id="mc-bingo" class="bingo-btn">BINGO!</button>
+      <div class="mc-hint" id="mc-hint">Tap numbers as they're called to dab them.</div>
+    </section>
+
+    <section id="controls" class="hud">
+      <button id="btn-draw" class="big host-only">DRAW BALL<small>space</small></button>
+      <div class="row host-only online-only">
+        <label class="pattern">Playing for <select id="opt-pattern"></select></label>
+      </div>
+      <div class="row">
+        <button id="btn-check" class="local-only">✔ Check card</button>
+        <button id="btn-print" class="local-only">🖨 Print cards</button>
+        <button id="btn-new" class="host-only">↺ New game</button>
+      </div>
+      <div class="row toggles host-only">
+        <label><input type="checkbox" id="opt-auto" /> Auto-call</label>
+        <label class="delay">every <input type="number" id="opt-delay" min="3" max="120" value="8" /> s</label>
+      </div>
+      <div class="row toggles">
+        <label><input type="checkbox" id="opt-sound" checked /> Sound</label>
+        <label><input type="checkbox" id="opt-voice" checked /> Voice</label>
+        <label><input type="checkbox" id="opt-nick" checked /> Nicknames</label>
+        <button id="btn-full" class="tiny" title="Fullscreen (F)">⛶</button>
+      </div>
+    </section>
+
+    <div id="start" class="modal open">
+      <div class="panel start-panel">
+        <div class="logo big-logo">
+          <span class="lb b">B</span><span class="lb i">I</span><span class="lb n">N</span><span class="lb g">G</span><span class="lb o">O</span>
+        </div>
+        <p>A real (physics-simulated) bingo cage. Give it a spin!</p>
+        <div class="start-grid">
+          <section class="start-online">
+            <h3>Play online</h3>
+            <label class="field">Your name <input id="st-name" maxlength="20" placeholder="e.g. Sam" autocomplete="nickname" /></label>
+            <div class="st-row">
+              <button id="st-create" class="primary">Create a room</button>
+              <select id="st-mode" title="Game type">
+                <option value="75">75-ball</option>
+                <option value="90">90-ball</option>
+              </select>
+            </div>
+            <div class="st-or">or join one</div>
+            <div class="st-row">
+              <input id="st-code" maxlength="4" placeholder="CODE" class="code-input" autocomplete="off" />
+              <button id="st-join" class="primary">Join</button>
+            </div>
+            <div id="st-error" class="st-error"></div>
+          </section>
+          <section class="start-local">
+            <h3>Same room, one screen</h3>
+            <p>Just the caller on a TV, with printed cards.</p>
+            <button id="btn-start">Play locally</button>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-card" class="modal">
+      <div class="panel wide">
+        <h2>Choose your numbers</h2>
+        <p>Tap numbers to put them on your card, or let luck decide. You can pick a few favourites and fill the rest at random.</p>
+        <div class="picker-wrap">
+          <div id="pick-grid"></div>
+          <div class="pick-side">
+            <div id="pick-preview"></div>
+            <div class="pick-status" id="pick-status"></div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="pick-clear">Clear</button>
+          <button id="pick-fill">🎲 Fill the rest</button>
+          <button id="pick-random">🎲 Random card</button>
+          <span class="spacer"></span>
+          <button data-close>Cancel</button>
+          <button id="pick-save" class="primary">Use this card</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-check" class="modal">
+      <div class="panel">
+        <h2>Check a card</h2>
+        <div class="form-row">
+          <label>Deck <input id="check-deck" maxlength="6" /></label>
+          <label>Card # <input id="check-id" type="number" min="1" value="1" /></label>
+          <label>Playing for <select id="check-pattern"></select></label>
+          <button id="check-go" class="primary">Check</button>
+        </div>
+        <div id="check-result"></div>
+        <div class="modal-actions"><button data-close>Close</button></div>
+      </div>
+    </div>
+
+    <div id="modal-print" class="modal">
+      <div class="panel">
+        <h2>Print cards</h2>
+        <p>Cards are generated from the deck code, so the same deck + number always gives the same card. Keep the
+          printed cards and you can reuse them for every game with this deck.</p>
+        <div class="form-row">
+          <label>First # <input id="print-from" type="number" min="1" value="1" /></label>
+          <label>How many <input id="print-count" type="number" min="1" max="200" value="12" /></label>
+          <button id="print-go" class="primary">Print</button>
+        </div>
+        <div class="modal-actions"><button data-close>Close</button></div>
+      </div>
+    </div>
+
+    <div id="modal-new" class="modal">
+      <div class="panel">
+        <h2>New game</h2>
+        <div class="form-row">
+          <label><input type="radio" name="mode" value="75" checked /> 75-ball (5×5 cards)</label>
+          <label><input type="radio" name="mode" value="90" /> 90-ball (UK tickets)</label>
+        </div>
+        <div class="form-row local-only">
+          <label><input type="checkbox" id="new-deck" /> New deck code (old printed cards won't match)</label>
+        </div>
+        <div class="modal-actions">
+          <button data-close>Cancel</button>
+          <button id="new-go" class="primary">Start new game</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+    <div id="print-area"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
