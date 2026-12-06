@@ -299,21 +299,42 @@ body.online:not(.host) #controls { display: none; }
 body.online:not(.host) #desk { grid-template-columns: auto 1fr; }
 
 /* room details, straight on the backdrop */
-#roombar { top: 100px; left: 28px; width: 240px; }
+#roombar {
+  top: 100px; left: 28px; width: 316px; display: flex; flex-direction: column;
+  max-height: calc(100vh - var(--desk-h, 0px) - 120px);
+}
 .rb-code-row { display: flex; align-items: baseline; gap: 10px; }
 .rb-label { color: var(--muted); font-size: 14px; }
 #rb-code { font-stretch: 125%; font-weight: 900; font-size: 30px; letter-spacing: 0.08em; }
 .conn { width: 8px; height: 8px; border-radius: 50%; background: var(--buzzer); align-self: center; }
 .conn.ok { background: var(--ok); }
-#rb-copy { color: var(--bulb); text-decoration-color: rgba(255, 180, 60, 0.4); }
+#rb-copy { align-self: flex-start; color: var(--bulb); text-decoration-color: rgba(255, 180, 60, 0.4); }
 .rb-target { margin: 12px 0 10px; font-size: 14px; color: var(--muted); }
 .rb-target b { color: var(--text); font-weight: 700; }
-#players { list-style: none; margin: 0 0 12px; padding: 0; max-height: 30vh; overflow: auto; }
-#players li { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
-#players li.off { opacity: 0.45; }
-#players .pname { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#players .ptags { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
-#players .won { color: var(--bulb); font-weight: 700; }
+/* everyone else's cards: a table of small tickets, two across, scrolling past four */
+.others-title { font-size: 14px; font-weight: 650; color: var(--muted); padding-top: 10px; margin-bottom: 10px; border-top: 1px solid var(--line); }
+#others {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px 14px; align-content: start;
+  overflow-y: auto; min-height: 0; padding: 2px 6px 4px 2px; margin-right: -6px; scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+#others.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), transparent); mask-image: linear-gradient(#000 calc(100% - 36px), transparent); }
+.others-empty { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
+.mini { min-width: 0; }
+.mini.off { opacity: 0.45; }
+.mini-head { display: flex; flex-direction: column; margin-bottom: 5px; line-height: 1.25; }
+.mini-name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-tags { font-size: 12px; color: var(--muted); min-height: 1.25em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-tags .won, .mini-tags .close { color: var(--bulb); font-weight: 700; }
+.mini.near .mini-card { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--bulb); }
+.mini-card { display: block; width: 100%; }
+.mini-card table { width: 100%; table-layout: fixed; }
+.mini-card th { font-size: 10px; padding: 1px 0; }
+.mini-card td { width: auto; height: 21px; font-size: 11px; font-weight: 700; }
+.mini-card.c90 td { height: 19px; font-size: 9px; }
+.mini-card td.hit::after, .mini-card td.dab::after { width: min(80%, 17px); }
+.mini-card.c90 td.dab::after { width: min(92%, 15px); }
+.mini-empty { background: rgba(238, 243, 241, 0.05); border: 1px dashed var(--line); border-radius: 2px; padding: 22px 8px; text-align: center; font-size: 12px; color: var(--muted); }
 
 body.online #current { left: 50%; right: auto; top: 22px; transform: translateX(-50%); }
 body.online #cur-ball { width: 70px; height: 70px; }
@@ -371,6 +392,8 @@ body.online #cur-num { font-size: 23px; }
   #board .cell { width: 25px; height: 22px; font-size: 14px; }
   #board .bh { width: 22px; font-size: 16px; }
   .draw-btn { font-size: 20px; padding: 14px; }
+  #roombar { width: 190px; }
+  #others { grid-template-columns: 1fr; }
 }
 
 /* ---------- phones: cage on top, everything else scrolls underneath ---------- */
@@ -393,7 +416,8 @@ body.online #cur-num { font-size: 23px; }
   #board .brow { gap: 2px; }
   #board .cell, #board .bh { width: 17px; height: 20px; font-size: 11px; border-radius: 2px; }
   #board .bh { font-size: 13px; }
-  #roombar { order: 3; margin-bottom: 24px; }
+  #roombar { order: 3; margin-bottom: 24px; max-height: none; }
+  #others { overflow: visible; -webkit-mask-image: none !important; mask-image: none !important; }
   .draw-btn kbd { display: none; }
   #reveal { bottom: auto; top: 16vh; }
   #reveal-num { font-size: 21vw; }

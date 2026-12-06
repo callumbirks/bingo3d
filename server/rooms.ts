@@ -68,6 +68,8 @@ function roomState(room: Room): RoomState {
     name: p.name,
     connected: p.sockets.size > 0,
     hasCard: !!p.card,
+    card: p.card?.grid ?? null,
+    marks: [...p.marks],
     wins: p.wins,
   }));
   return {
@@ -234,6 +236,8 @@ function handle(ws: WebSocket, conn: { room?: Room; player?: Player }, msg: Clie
       if (msg.on) player.marks.add(n);
       else player.marks.delete(n);
       sendState(room, player); // keeps the player's other devices in sync
+      const update: ServerMsg = { t: 'marks', playerId: player.id, marks: [...player.marks] };
+      for (const p of room.players.values()) if (p !== player) for (const ws of p.sockets) send(ws, update);
       return;
     }
     case 'claim': {

@@ -167,6 +167,26 @@ export function patternPhrase(pattern: string): string {
   return p === 'line' || p === 'one line' || p === 'full house' ? `a ${p.replace('one ', '')}` : p;
 }
 
+/** How many more dabs a card needs to complete a pattern (0 = it's complete). */
+export function dabsToGo(mode: Mode, grid: (number | null)[][], marked: Set<number>, pattern: string): number {
+  const left = (cells: (number | null)[]) => cells.filter((v) => v !== null && !marked.has(v)).length;
+  const all = grid.flat();
+  if (pattern === 'Full house') return left(all);
+  if (mode === 75) {
+    if (pattern === 'Four corners') return left([grid[0][0], grid[0][4], grid[4][0], grid[4][4]]);
+    const lines: (number | null)[][] = [];
+    for (let i = 0; i < 5; i++) {
+      lines.push(grid[i]);
+      lines.push(grid.map((row) => row[i]));
+    }
+    lines.push(grid.map((row, i) => row[i]));
+    lines.push(grid.map((row, i) => row[4 - i]));
+    return Math.min(...lines.map(left));
+  }
+  const rows = grid.map(left).sort((a, b) => a - b);
+  return pattern === 'Two lines' ? rows[0] + rows[1] : rows[0];
+}
+
 export function patternNames(mode: Mode): string[] {
   return mode === 75 ? ['Line', 'Four corners', 'Full house'] : ['One line', 'Two lines', 'Full house'];
 }

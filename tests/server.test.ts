@@ -66,6 +66,15 @@ const pip2 = new Client(); await pip2.ready;
 pip2.send({ t: 'join', code, token }); await wait(80);
 check(pip2.state?.you.id === pip.state?.you.id && pip2.state?.room.players.length === 2, 'rejoin with token keeps same seat');
 
+// Everyone can see everyone's card, and dabs reach the others as small updates.
+const pipInfo = host.state!.room.players.find((p) => p.name === 'Pip')!;
+check(JSON.stringify(pipInfo.card) === JSON.stringify(pip.state!.you.card!.grid), "other players' cards are visible");
+const firstCalled = host.state!.room.called[0] ?? -1;
+const onPipCard = cardNumbers(pip.state!.you.card!).includes(firstCalled) ? firstCalled : cardNumbers(pip.state!.you.card!)[0];
+pip.send({ t: 'mark', n: onPipCard, on: true }); await wait(60);
+check(host.last('marks')?.playerId === pipInfo.id && host.last('marks')!.marks.includes(onPipCard), 'dabs are shared live with the room');
+pip.send({ t: 'mark', n: onPipCard, on: false }); await wait(40);
+
 // Play: Pip dabs only called numbers on their card and claims as soon as a line exists.
 let won = false, falseCalls = 0;
 for (let i = 0; i < 75 && !won; i++) {

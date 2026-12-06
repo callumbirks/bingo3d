@@ -18,6 +18,10 @@ export interface PlayerInfo {
   name: string;
   connected: boolean;
   hasCard: boolean;
+  /** The player's card (everyone in the room can see everyone's cards). */
+  card: (number | null)[][] | null;
+  /** Numbers the player has dabbed. */
+  marks: number[];
   wins: string[];
 }
 
@@ -45,4 +49,6 @@ export type ServerMsg =
   | { t: 'draw'; n: number; gameId: number }
   | { t: 'winner'; playerId: string; name: string; pattern: string }
   | { t: 'falseCall'; playerId: string; name: string }
+  /** Someone dabbed or un-dabbed: a small update instead of resending the whole room. */
+  | { t: 'marks'; playerId: string; marks: number[] }
   | { t: 'error'; message: string };

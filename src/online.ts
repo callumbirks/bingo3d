@@ -1,6 +1,6 @@
 // Online rooms: lobby, the player's own card (dabbing + BINGO claims), number picker, host controls.
 import {
-  ballColor, CARD_SIZE, cardFromNumbers, patternPhrase, columnCapacity, columnCount, columnOf, columnRange, fillRandom,
+  ballColor, CARD_SIZE, cardFromNumbers, dabsToGo, patternPhrase, columnCapacity, columnCount, columnOf, columnRange, fillRandom,
   validatePicks, type Card, type Mode,
 } from './bingo';
 import type { Sfx } from './audio';
@@ -146,6 +146,8 @@ export class Online {
     };
 
     $('mc-edit').onclick = () => this.openPicker();
+    $('others').addEventListener('scroll', () => this.updateOthersFade(), { passive: true });
+    addEventListener('resize', () => this.updateOthersFade());
 
     // After-win choices (host)
     $('win-again').onclick = () => {
@@ -243,6 +245,14 @@ export class Online {
         this.winTimer = window.setTimeout(() => this.openWinDialog(m.name, m.pattern, me), 4200);
         break;
       }
+      case 'marks': {
+        const p = this.room?.players.find((x) => x.id === m.playerId);
+        if (p) {
+          p.marks = m.marks;
+          this.renderOthers();
+        }
+        break;
+      }
       case 'falseCall': {
         const me = m.playerId === this.you?.id;
         this.app.sfx.sad();
@@ -297,18 +307,7 @@ export class Online {
     // Room bar
     $('rb-code').textContent = room.code;
     $('rb-target').textContent = room.target;
-    const list = $('players');
-    list.innerHTML = room.players
-      .map((p) => {
-        const tags = [
-          p.wins.length ? `<span class="won">won ${p.wins.map((w) => esc(patternPhrase(w))).join(', ')}</span>` : '',
-          p.id === room.hostId ? 'host' : '',
-          !p.connected ? 'away' : '',
-          !room.locked && !p.hasCard ? 'choosing numbers' : '',
-        ].filter(Boolean).join(', ');
-        return `<li class="${p.id === you.id ? 'me' : ''} ${p.connected ? '' : 'off'}"><span class="pname">${esc(p.name)}${p.id === you.id ? ' (you)' : ''}</span><span class="ptags">${tags}</span></li>`;
-      })
-      .join('');
+    this.renderOthers();
     // A little blip when someone joins.
     const ids = new Set(room.players.map((p) => p.id));
     if (!firstState && [...ids].some((i) => !this.knownPlayers.has(i))) this.app.sfx.blip(true);
@@ -317,6 +316,48 @@ export class Online {
     this.renderCardPanel();
     // First time in a fresh room with no card yet: open the picker so people see the choice.
     if ((firstState || newRound) && !you.card && !room.locked) this.openPicker();
+  }
+
+  // ------------------------------------------------------------ everyone else's cards
+
+  private renderOthers() {
+    const room = this.room;
+    const me = this.you?.id;
+    if (!room) return;
+    const others = room.players.filter((p) => p.id !== me);
+    $('others-title').textContent = others.length ? `Other players (${others.length})` : 'Other players';
+    const el = $('others');
+    if (!others.length) {
+      el.innerHTML = '<p class="others-empty">Nobody else is here yet. Send them the invite link.</p>';
+      this.updateOthersFade();
+      return;
+    }
+    const called = new Set(room.called);
+    el.innerHTML = others
+      .map((p) => {
+        // Only dabs on called numbers count, same as when the server checks a claim.
+        const marked = new Set(p.marks.filter((n) => called.has(n)));
+        const toGo = p.card && room.locked ? dabsToGo(room.mode, p.card, marked, room.target) : null;
+        const tags = [
+          p.id === room.hostId ? 'host' : '',
+          !p.connected ? 'away' : '',
+          p.wins.length ? `<span class="won">won ${p.wins.map((w) => esc(patternPhrase(w))).join(', ')}</span>` : '',
+          toGo !== null && toGo > 0 ? `<span class="${toGo === 1 ? 'close' : ''}">${toGo} to go</span>` : '',
+        ].filter(Boolean).join(', ');
+        const cls = ['mini', p.connected ? '' : 'off', toGo === 1 ? 'near' : ''].join(' ');
+        const body = p.card
+          ? miniCard(room.mode, p.card, new Set(p.marks))
+          : `<div class="mini-empty">${room.locked ? 'No card' : 'Choosing numbers'}</div>`;
+        return `<div class="${cls}"><div class="mini-head"><span class="mini-name">${esc(p.name)}</span><span class="mini-tags">${tags}</span></div>${body}</div>`;
+      })
+      .join('');
+    this.updateOthersFade();
+  }
+
+  /** Fade the bottom edge while there are more cards to scroll to. */
+  private updateOthersFade() {
+    const el = $('others');
+    el.classList.toggle('more', el.scrollHeight - el.scrollTop - el.clientHeight > 4);
   }
 
   // ------------------------------------------------------------ my card
@@ -401,6 +442,23 @@ export class Online {
 
 function cardNumbersOf(card: Card): number[] {
   return card.grid.flat().filter((v): v is number => v !== null);
+}
+
+/** A small read-only copy of someone's card, with their dabs. */
+function miniCard(mode: Mode, grid: (number | null)[][], marks: Set<number>): string {
+  const head = mode === 75 ? `<tr>${[...'BINGO'].map((l) => `<th>${l}</th>`).join('')}</tr>` : '';
+  const rows = grid
+    .map(
+      (row) =>
+        `<tr>${row
+          .map((v) => {
+            if (v === null) return mode === 75 ? '<td class="free dab"></td>' : '<td class="blank"></td>';
+            return `<td class="${marks.has(v) ? 'dab' : ''}">${v}</td>`;
+          })
+          .join('')}</tr>`,
+    )
+    .join('');
+  return `<div class="card mini-card ${mode === 90 ? 'c90' : ''}"><table>${head}${rows}</table></div>`;
 }
 
 /** Preview grid for an unfinished pick list (numbers stacked in their columns). */
