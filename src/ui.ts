@@ -1,4 +1,4 @@
-import { ballColor, labelFor, letterFor, NICKNAMES, makeCard, checkCard, type Card, type Mode } from './bingo';
+import { ballColor, labelFor, letterFor, NICKNAMES, makeCard, checkCard, patternPhrase, type Card, type Mode } from './bingo';
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -18,19 +18,17 @@ export function buildBoard(mode: Mode) {
       const h = document.createElement('div');
       h.className = 'bh';
       h.textContent = 'BINGO'[r];
-      h.style.background = ballColor(75, r * 15 + 1);
-      if (r === 2) h.style.color = '#222';
+      h.style.setProperty('--c', ballColor(75, r * 15 + 1));
       row.appendChild(h);
       for (let n = r * 15 + 1; n <= r * 15 + 15; n++) row.appendChild(cell(mode, n));
       board.appendChild(row);
     }
   } else {
-    for (let r = 0; r < 9; r++) {
+    // 6 rows of 15: the same wide shape as the 75-ball board, so it fits the desk.
+    for (let r = 0; r < 6; r++) {
       const row = document.createElement('div');
       row.className = 'brow';
-      const lo = r === 0 ? 1 : r * 10;
-      const hi = r === 8 ? 90 : r * 10 + 9;
-      for (let n = lo; n <= hi; n++) row.appendChild(cell(mode, n));
+      for (let n = r * 15 + 1; n <= r * 15 + 15; n++) row.appendChild(cell(mode, n));
       board.appendChild(row);
     }
   }
@@ -47,6 +45,14 @@ function cell(mode: Mode, n: number) {
   c.style.setProperty('--c', col);
   c.classList.add(textColorFor(col));
   return c;
+}
+
+/** Keep the 3D view above the desk: publish the desk's height as --desk-h. */
+export function trackDeskHeight() {
+  const desk = $('desk');
+  const set = () => document.documentElement.style.setProperty('--desk-h', `${desk.offsetHeight}px`);
+  new ResizeObserver(set).observe(desk);
+  set();
 }
 
 export function markBoard(called: number[]) {
@@ -129,7 +135,7 @@ export function toast(msg: string) {
 export function cardHTML(card: Card, called?: Set<number>): string {
   const head =
     card.mode === 75
-      ? `<tr>${[...'BINGO'].map((l, i) => `<th style="background:${ballColor(75, i * 15 + 1)};${i === 2 ? 'color:#222' : ''}">${l}</th>`).join('')}</tr>`
+      ? `<tr>${[...'BINGO'].map((l) => `<th>${l}</th>`).join('')}</tr>`
       : '';
   const rows = card.grid
     .map(
@@ -143,7 +149,7 @@ export function cardHTML(card: Card, called?: Set<number>): string {
     )
     .join('');
   return `<div class="card ${card.mode === 90 ? 'c90' : ''}"><table>${head}${rows}</table>
-    <div class="card-foot"><span>Deck ${card.deck}</span><span>${card.mode}-ball</span><span>Card #${card.id}</span></div></div>`;
+    <div class="card-foot"><span>Deck ${card.deck}</span><span>${card.mode}-ball</span><span>Card ${card.id}</span></div></div>`;
 }
 
 export function printCards(mode: Mode, deck: string, from: number, count: number) {
@@ -163,9 +169,9 @@ export function renderCheck(mode: Mode, deck: string, id: number, called: Set<nu
   const achieved = results.filter((r) => r.achieved).map((r) => r.name);
   const win = target === 'Any' ? (achieved[achieved.length - 1] ?? null) : achieved.includes(target) ? target : null;
   const verdict = win
-    ? `<div class="verdict win">BINGO! ${win}</div>`
-    : `<div class="verdict">Not yet…${achieved.length ? ` <small>(has ${achieved.join(', ')})</small>` : ''}</div>`;
+    ? `<div class="verdict win">Bingo! Card ${id} has ${patternPhrase(win)}.</div>`
+    : `<div class="verdict">Not a winner yet${achieved.length ? ` <small>It has ${achieved.map(patternPhrase).join(' and ')}, but you're playing for ${patternPhrase(target)}.</small>` : ''}</div>`;
   $('check-result').innerHTML = `${verdict}${cardHTML(card, called)}
-    <div class="patterns">${results.map((r) => `<span class="${r.achieved ? 'ok' : ''}">${r.achieved ? '✔' : '✗'} ${r.name}</span>`).join('')}</div>`;
+    <div class="patterns">${results.map((r) => `<span class="${r.achieved ? 'ok' : ''}">${r.name}${r.achieved ? ' ✓' : ''}</span>`).join('')}</div>`;
   return win;
 }

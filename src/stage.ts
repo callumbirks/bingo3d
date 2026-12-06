@@ -38,13 +38,13 @@ export class Stage {
     }).observe(container);
 
     const s = this.scene;
-    s.background = new THREE.Color(0x150a24);
-    s.fog = new THREE.Fog(0x150a24, 8, 18);
+    s.background = new THREE.Color(0x12262c);
+    s.fog = new THREE.Fog(0x12262c, 8, 18);
     const pmrem = new THREE.PMREMGenerator(r);
     s.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     s.environmentIntensity = 0.55;
 
-    s.add(new THREE.HemisphereLight(0xffe9d0, 0x2a1240, 0.35));
+    s.add(new THREE.HemisphereLight(0xf2f6ff, 0x1b353d, 0.4));
     const key = new THREE.DirectionalLight(0xfff1dc, 2.4);
     key.position.set(2.5, 6, 4);
     key.castShadow = true;
@@ -53,11 +53,11 @@ export class Stage {
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.02;
     s.add(key);
-    const rim = new THREE.SpotLight(0xb46cff, 40, 12, 0.6, 0.6);
+    const rim = new THREE.SpotLight(0x6fd6ff, 30, 12, 0.6, 0.6);
     rim.position.set(-3, 4.5, -3.5);
     rim.target.position.set(0, 1.5, 0);
     s.add(rim, rim.target);
-    const rim2 = new THREE.SpotLight(0xff5a8a, 25, 12, 0.6, 0.6);
+    const rim2 = new THREE.SpotLight(0xffb46a, 24, 12, 0.6, 0.6);
     rim2.position.set(3.5, 3.5, -3);
     rim2.target.position.set(0, 1.4, 0);
     s.add(rim2, rim2.target);
@@ -103,7 +103,7 @@ export class Stage {
     // Floor / table
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(9, 64),
-      new THREE.MeshStandardMaterial({ color: 0x2a1530, roughness: 0.35, metalness: 0.2 }),
+      new THREE.MeshStandardMaterial({ color: 0x1c3a42, roughness: 0.45, metalness: 0.15 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;

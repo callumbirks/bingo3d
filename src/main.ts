@@ -6,7 +6,7 @@ import { Cage } from './cage';
 import { Sfx } from './audio';
 import { Confetti } from './confetti';
 import { createBallBody, createBallMesh, disposeBall, setBallTextureRes, GROUP_BALL, GROUP_GHOST, type Ball } from './balls';
-import { ballColor, randomDeckCode, spokenCall, type Mode } from './bingo';
+import { ballColor, patternPhrase, randomDeckCode, spokenCall, type Mode } from './bingo';
 import { BALL_R, CAGE, CHUTE, PHYS, RACK, REVEAL_SPOT, CAM_WIDE, CAM_CLOSE } from './constants';
 import * as ui from './ui';
 import { Online } from './online';
@@ -77,6 +77,7 @@ class App {
   constructor() {
     this.world.timestep = FIXED;
     this.world.numSolverIterations = 8;
+    ui.trackDeskHeight();
     this.stage = new Stage(ui.$('app'), this.world);
     this.cage = new Cage(this.world, this.stage.scene);
     this.load();
@@ -557,7 +558,7 @@ class App {
   updateDrawButton() {
     const btn = ui.$<HTMLButtonElement>('btn-draw');
     btn.disabled = this.busy || this.inCage.length === 0 || this.externalBusy;
-    btn.firstChild!.textContent = this.inCage.length === 0 ? 'ALL BALLS OUT' : this.busy ? 'DRAWING…' : 'DRAW BALL';
+    btn.firstChild!.textContent = this.inCage.length === 0 ? 'All balls drawn' : this.busy || this.externalBusy ? 'Drawing…' : 'Draw a ball';
   }
 
   // ------------------------------------------------------------ main loop
@@ -708,7 +709,7 @@ class App {
       const id = Math.max(1, Math.floor(Number(chk('check-id').value) || 1));
       const target = ui.$<HTMLSelectElement>('check-pattern').value || 'Any';
       const win = ui.renderCheck(this.mode, deck, id, new Set(this.called), target);
-      if (win) this.celebrate(`Card #${id} · ${win}`);
+      if (win) this.celebrate(`Card ${id} has ${patternPhrase(win)}`);
       else this.sfx.blip();
     };
     ui.$('check-go').onclick = doCheck;
@@ -740,7 +741,7 @@ class App {
       chk('opt-auto').checked = false;
       clearTimeout(this.autoTimer);
       this.newGame(mode, []);
-      ui.toast(`New ${mode}-ball game · deck ${this.deck}`);
+      ui.toast(`New ${mode}-ball game started with card deck ${this.deck}`);
     };
 
     addEventListener('keydown', (e) => {
@@ -760,7 +761,7 @@ class App {
     this.confetti.cannons(260);
     setTimeout(() => this.confetti.cannons(180), 700);
     setTimeout(() => this.confetti.rain(250), 1300);
-    setTimeout(() => this.sfx.say('bingo.mp3', `Bingo! ${sub.replace('·', '.')}`), 2200);
+    setTimeout(() => this.sfx.say('bingo.mp3', `Bingo! ${sub}.`), 2200);
     this.auto = false;
     ui.$<HTMLInputElement>('opt-auto').checked = false;
   }

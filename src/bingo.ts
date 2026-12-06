@@ -161,6 +161,12 @@ export function checkCard(card: Card, called: Set<number>): PatternResult[] {
   ];
 }
 
+/** How a pattern reads in a sentence: "Sam has a full house". */
+export function patternPhrase(pattern: string): string {
+  const p = pattern.toLowerCase();
+  return p === 'line' || p === 'one line' || p === 'full house' ? `a ${p.replace('one ', '')}` : p;
+}
+
 export function patternNames(mode: Mode): string[] {
   return mode === 75 ? ['Line', 'Four corners', 'Full house'] : ['One line', 'Two lines', 'Full house'];
 }

@@ -1,6 +1,6 @@
 // Online rooms: lobby, the player's own card (dabbing + BINGO claims), number picker, host controls.
 import {
-  ballColor, CARD_SIZE, cardFromNumbers, columnCapacity, columnCount, columnOf, columnRange, fillRandom,
+  ballColor, CARD_SIZE, cardFromNumbers, patternPhrase, columnCapacity, columnCount, columnOf, columnRange, fillRandom,
   validatePicks, type Card, type Mode,
 } from './bingo';
 import type { Sfx } from './audio';
@@ -113,7 +113,7 @@ export class Online {
       const url = `${location.origin}${location.pathname}?room=${this.room?.code ?? ''}`;
       try {
         await navigator.clipboard.writeText(url);
-        toast('Invite link copied!');
+        toast('Invite link copied. Send it to your friends.');
       } catch {
         prompt('Copy this invite link:', url);
       }
@@ -128,7 +128,7 @@ export class Online {
     $('mc-card').addEventListener('click', (e) => {
       const td = (e.target as HTMLElement).closest('td[data-n]') as HTMLElement | null;
       if (!td || !this.room?.locked) {
-        if (td && !this.room?.locked) toast('Wait for the first ball before dabbing!');
+        if (td && !this.room?.locked) toast('Dabbing starts once the first ball is drawn.');
         return;
       }
       this.app.sfx.unlock();
@@ -175,7 +175,7 @@ export class Online {
       if (this.picks.includes(n)) this.picks = this.picks.filter((x) => x !== n);
       else {
         const bad = validatePicks(this.mode(), [...this.picks, n]);
-        if (bad) return toast(bad === 'Too many numbers' ? 'Your card is full. Tap a number to remove it.' : `${bad}.`);
+        if (bad) return toast(bad === 'Too many numbers' ? 'Your card is full. Tap a number to take it off.' : `${bad}.`);
         this.picks = [...this.picks, n];
       }
       this.renderPicker();
@@ -211,14 +211,14 @@ export class Online {
         break;
       case 'winner': {
         const me = m.playerId === this.you?.id;
-        this.app.celebrate(me ? `You win · ${m.pattern}!` : `${m.name} · ${m.pattern}`);
+        this.app.celebrate(me ? `You have ${patternPhrase(m.pattern)}!` : `${m.name} has ${patternPhrase(m.pattern)}`);
         break;
       }
       case 'falseCall': {
         const me = m.playerId === this.you?.id;
         this.app.sfx.sad();
         setTimeout(() => this.app.sfx.say('false.mp3', ''), 1800);
-        toast(me ? '🙈 Not quite! Check your card again.' : `🙈 ${m.name} called a false BINGO!`);
+        toast(me ? 'Not a winner yet. Check your dabs against the board.' : `${m.name} called bingo too soon`);
         break;
       }
       case 'error':
@@ -265,12 +265,12 @@ export class Online {
     list.innerHTML = room.players
       .map((p) => {
         const tags = [
-          p.id === room.hostId ? '👑 host' : '',
-          !p.connected ? 'offline' : '',
-          !room.locked && !p.hasCard ? 'choosing…' : '',
-        ].filter(Boolean).join(' · ');
-        const wins = p.wins.length ? `<span class="won">🏆 ${p.wins.map(esc).join(', ')}</span>` : '';
-        return `<li class="${p.id === you.id ? 'me' : ''} ${p.connected ? '' : 'off'}">${esc(p.name)}${p.id === you.id ? ' (you)' : ''} ${wins}<span class="tag">${tags}</span></li>`;
+          p.wins.length ? `<span class="won">won ${p.wins.map((w) => esc(patternPhrase(w))).join(', ')}</span>` : '',
+          p.id === room.hostId ? 'host' : '',
+          !p.connected ? 'away' : '',
+          !room.locked && !p.hasCard ? 'choosing numbers' : '',
+        ].filter(Boolean).join(', ');
+        return `<li class="${p.id === you.id ? 'me' : ''} ${p.connected ? '' : 'off'}"><span class="pname">${esc(p.name)}${p.id === you.id ? ' (you)' : ''}</span><span class="ptags">${tags}</span></li>`;
       })
       .join('');
     // A little blip when someone joins.
@@ -295,13 +295,13 @@ export class Online {
     $('mc-hint').textContent = !card
       ? ''
       : room.locked
-        ? 'Tap numbers as they’re called to dab them. Got a pattern? Hit BINGO!'
-        : 'Waiting for the host to draw the first ball. You can still change your numbers.';
+        ? `Tap a number when it's called to dab it. Playing for ${patternPhrase(room.target)}.`
+        : 'You can change your numbers until the first ball is drawn.';
 
     const el = $('mc-card');
     if (!card) {
       this.cardKey = '';
-      el.innerHTML = `<div class="mc-empty">You don't have a card yet.<br><br>
+      el.innerHTML = `<div class="mc-empty">You don't have a card yet.<br>
         <button class="primary" id="mc-choose">Choose numbers</button></div>`;
       $('mc-choose').onclick = () => this.openPicker();
       return;
@@ -356,8 +356,8 @@ export class Online {
       true,
     );
     $('pick-status').innerHTML = done
-      ? (typeof preview === 'string' ? `⚠ ${esc(preview)}` : `<b>All ${need}</b> numbers chosen. Looking good!`)
-      : `<b>${this.picks.length}</b> / ${need} numbers chosen`;
+      ? (typeof preview === 'string' ? esc(preview) : `<b>All ${need}</b> numbers chosen.`)
+      : `<b>${this.picks.length}</b> of ${need} numbers chosen`;
     $<HTMLButtonElement>('pick-save').disabled = !done || typeof preview === 'string';
     $<HTMLButtonElement>('pick-fill').disabled = done;
   }
@@ -388,7 +388,7 @@ function partialCard(mode: Mode, picks: number[]): Card {
 function cardTable(card: Card, _marks: Set<number> | null, preview = false): string {
   const head =
     card.mode === 75
-      ? `<tr>${[...'BINGO'].map((l, i) => `<th style="background:${ballColor(75, i * 15 + 1)};${i === 2 ? 'color:#222' : ''}">${l}</th>`).join('')}</tr>`
+      ? `<tr>${[...'BINGO'].map((l) => `<th>${l}</th>`).join('')}</tr>`
       : '';
   const rows = card.grid
     .map(
