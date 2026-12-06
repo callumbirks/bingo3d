@@ -1,13 +1,23 @@
 // All sound effects are synthesised with WebAudio, so no asset files are needed.
 
+export interface Volumes {
+  master: number;
+  voice: number;
+  effects: number;
+}
+
+/** Slider position (0..1) to gain: squared, so the slider feels even to the ear. */
+const curve = (v: number) => v * v;
+
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private fx!: GainNode;
+  private voice!: GainNode;
   private noise!: AudioBuffer;
   private lastClack = 0;
-  muted = false;
-  voiceOn = true;
+  /** 0..1 each. master scales everything; voice = the caller; effects = everything else. */
+  private vol: Volumes = { master: 0.6, voice: 1, effects: 0.8 };
   /** Pre-generated voice clips (public/voice/manifest.json); null = none, use the browser voice. */
   private clips: Set<string> | null = null;
   private clipCache = new Map<string, Promise<AudioBuffer | null>>();
@@ -26,13 +36,17 @@ export class Sfx {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.9;
+      this.master.gain.value = curve(this.vol.master);
       const comp = this.ctx.createDynamicsCompressor();
       comp.threshold.value = -14;
       comp.ratio.value = 4;
       this.master.connect(comp).connect(this.ctx.destination);
       this.fx = this.ctx.createGain();
+      this.fx.gain.value = curve(this.vol.effects);
       this.fx.connect(this.master);
+      this.voice = this.ctx.createGain();
+      this.voice.gain.value = curve(this.vol.voice);
+      this.voice.connect(this.master);
       const len = this.ctx.sampleRate * 2;
       this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noise.getChannelData(0);
@@ -41,14 +55,23 @@ export class Sfx {
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
-  setMuted(m: boolean) {
-    this.muted = m;
-    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.02);
-    if (m) speechSynthesis.cancel();
+  setVolumes(v: Volumes) {
+    this.vol = { ...v };
+    if (this.ctx) {
+      const t = this.ctx.currentTime;
+      this.master.gain.setTargetAtTime(curve(v.master), t, 0.02);
+      this.fx.gain.setTargetAtTime(curve(v.effects), t, 0.02);
+      this.voice.gain.setTargetAtTime(curve(v.voice), t, 0.02);
+    }
+    if (!this.voiceAudible && 'speechSynthesis' in window) speechSynthesis.cancel();
   }
 
   private get ok() {
-    return !!this.ctx && !this.muted;
+    return !!this.ctx && this.vol.master > 0 && this.vol.effects > 0;
+  }
+
+  private get voiceAudible() {
+    return this.vol.master > 0 && this.vol.voice > 0;
   }
 
   private noiseSrc(): AudioBufferSourceNode {
@@ -334,19 +357,19 @@ export class Sfx {
 
   /** Play a voice clip by file name, or speak the fallback text if the clip isn't available. */
   say(file: string, fallbackText: string) {
-    if (this.muted || !this.voiceOn) return;
+    if (!this.voiceAudible) return;
     if (!this.ctx || !this.clips?.has(file)) return this.speak(fallbackText);
     void this.clip(file).then((buf) => {
       if (!buf) return this.speak(fallbackText);
       const src = this.ctx!.createBufferSource();
       src.buffer = buf;
-      src.connect(this.master);
+      src.connect(this.voice);
       src.start();
     });
   }
 
   speak(text: string) {
-    if (!text || this.muted || !this.voiceOn || !('speechSynthesis' in window)) return;
+    if (!text || !this.voiceAudible || !('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     const voices = speechSynthesis.getVoices();
@@ -355,6 +378,7 @@ export class Sfx {
       voices.find((v) => v.lang === 'en-GB') ||
       voices.find((v) => v.lang.startsWith('en'));
     if (v) u.voice = v;
+    u.volume = Math.min(1, curve(this.vol.master) * curve(this.vol.voice) * 1.6);
     u.rate = 0.92;
     u.pitch = 1;
     speechSynthesis.speak(u);

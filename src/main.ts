@@ -13,11 +13,13 @@ import { Online } from './online';
 
 type Phase = 'idle' | 'spinning' | 'parking' | 'settling' | 'dooropen' | 'rolling' | 'revealing';
 
-interface Settings { sound: boolean; voice: boolean; nicknames: boolean; autoDelay: number }
+/** Volumes are 0..100. Saved on their own, so they apply in caller mode and in rooms. */
+interface Settings { volume: number; voiceVolume: number; fxVolume: number; nicknames: boolean; autoDelay: number }
 /** active = a caller-only game is in progress, so a refresh goes straight back to it. */
-interface Saved { mode: Mode; deck: string; called: number[]; settings: Settings; active?: boolean }
+interface Saved { mode: Mode; deck: string; called: number[]; active?: boolean }
 
 const STORE_KEY = 'bingo-cage-3d';
+const SETTINGS_KEY = 'bingo-settings';
 const FIXED = 1 / 120;
 
 // Reveal timeline (seconds)
@@ -42,7 +44,7 @@ class App {
   mode: Mode = 75;
   deck = randomDeckCode();
   called: number[] = [];
-  settings: Settings = { sound: true, voice: true, nicknames: true, autoDelay: 8 };
+  settings: Settings = { volume: 60, voiceVolume: 100, fxVolume: 80, nicknames: true, autoDelay: 8 };
   /** A caller-only (local) game is running. */
   private localActive = false;
   auto = false;
@@ -83,6 +85,7 @@ class App {
     ui.trackDeskHeight();
     this.stage = new Stage(ui.$('app'), this.world);
     this.cage = new Cage(this.world, this.stage.scene);
+    this.loadSettings();
     this.load();
     this.bindUI();
     this.newGame(this.mode, this.called);
@@ -101,7 +104,6 @@ class App {
       this.mode = s.mode === 90 ? 90 : 75;
       this.deck = s.deck || this.deck;
       this.called = Array.isArray(s.called) ? s.called.filter((n) => n >= 1 && n <= this.mode) : [];
-      this.settings = { ...this.settings, ...s.settings };
       this.localActive = !!s.active;
     } catch {
       /* ignore corrupt storage */
@@ -110,8 +112,37 @@ class App {
 
   private save() {
     if (this.online) return;
-    const s: Saved = { mode: this.mode, deck: this.deck, called: this.called, settings: this.settings, active: this.localActive };
+    const s: Saved = { mode: this.mode, deck: this.deck, called: this.called, active: this.localActive };
     localStorage.setItem(STORE_KEY, JSON.stringify(s));
+  }
+
+  private loadSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+      if (saved) {
+        this.settings = { ...this.settings, ...saved };
+        return;
+      }
+      // Older versions kept on/off switches inside the saved game.
+      const old = JSON.parse(localStorage.getItem(STORE_KEY) || 'null')?.settings;
+      if (old) {
+        if (old.sound === false) this.settings.volume = 0;
+        if (old.voice === false) this.settings.voiceVolume = 0;
+        if (typeof old.nicknames === 'boolean') this.settings.nicknames = old.nicknames;
+        if (typeof old.autoDelay === 'number') this.settings.autoDelay = old.autoDelay;
+      }
+    } catch {
+      /* ignore corrupt storage */
+    }
+  }
+
+  private saveSettings() {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+  }
+
+  private applyVolumes() {
+    const s = this.settings;
+    this.sfx.setVolumes({ master: s.volume / 100, voice: s.voiceVolume / 100, effects: s.fxVolume / 100 });
   }
 
   // ------------------------------------------------------------ game setup
@@ -644,12 +675,9 @@ class App {
   private bindUI() {
     const s = this.settings;
     const chk = (id: string) => ui.$<HTMLInputElement>(id);
-    chk('opt-sound').checked = s.sound;
-    chk('opt-voice').checked = s.voice;
     chk('opt-nick').checked = s.nicknames;
     chk('opt-delay').value = String(s.autoDelay);
-    this.sfx.setMuted(!s.sound);
-    this.sfx.voiceOn = s.voice;
+    this.applyVolumes();
 
     const localMode = ui.$<HTMLSelectElement>('st-local-mode');
     localMode.value = String(this.mode);
@@ -674,31 +702,53 @@ class App {
       ui.$('start').classList.add('open');
     };
     ui.$('btn-draw').onclick = () => this.draw();
-    chk('opt-sound').onchange = (e) => {
-      s.sound = (e.target as HTMLInputElement).checked;
-      this.sfx.setMuted(!s.sound);
-      this.save();
-    };
-    chk('opt-voice').onchange = (e) => {
-      s.voice = (e.target as HTMLInputElement).checked;
-      this.sfx.voiceOn = s.voice;
-      this.save();
-    };
     chk('opt-nick').onchange = (e) => {
       s.nicknames = (e.target as HTMLInputElement).checked;
       ui.setCurrent(this.mode, this.called, s.nicknames);
-      this.save();
+      this.saveSettings();
     };
     chk('opt-delay').onchange = (e) => {
       s.autoDelay = Math.max(3, Math.min(120, Number((e.target as HTMLInputElement).value) || 8));
-      this.save();
+      this.saveSettings();
     };
+
+    // Volume sliders: you hear a sample as you drag, so you can set the level by ear.
+    const sliders: [string, 'volume' | 'voiceVolume' | 'fxVolume'][] = [
+      ['vol-master', 'volume'], ['vol-voice', 'voiceVolume'], ['vol-fx', 'fxVolume'],
+    ];
+    let lastBlip = 0;
+    for (const [id, key] of sliders) {
+      const input = chk(id);
+      const show = () => {
+        input.style.setProperty('--pct', `${input.value}%`);
+        ui.$(`${id}-out`).textContent = Number(input.value) === 0 ? 'Off' : `${input.value}%`;
+      };
+      input.value = String(s[key]);
+      show();
+      input.oninput = () => {
+        this.sfx.unlock();
+        s[key] = Number(input.value);
+        show();
+        this.applyVolumes();
+        if (key !== 'voiceVolume' && performance.now() - lastBlip > 120) {
+          lastBlip = performance.now();
+          this.sfx.blip(true);
+        }
+      };
+      input.onchange = () => {
+        this.saveSettings();
+        if (key !== 'fxVolume') this.sfx.say('call-11.mp3', 'Legs eleven... 11.');
+      };
+    }
     chk('opt-auto').onchange = (e) => {
       this.auto = (e.target as HTMLInputElement).checked;
       if (this.auto && !this.busy) this.draw();
       else clearTimeout(this.autoTimer);
     };
     ui.$('btn-full').onclick = () => this.toggleFullscreen();
+    const fullLabel = () => (ui.$('btn-full').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Go fullscreen');
+    document.addEventListener('fullscreenchange', fullLabel);
+    fullLabel();
 
     const open = (id: string) => {
       this.paused = true;
@@ -747,7 +797,21 @@ class App {
       ui.printCards(this.mode, this.deck, from, count);
     };
 
+    const openSettings = () => {
+      this.sfx.unlock();
+      open('modal-settings');
+    };
+    ui.$('btn-settings').onclick = openSettings;
+    ui.$('st-settings').onclick = openSettings;
+
     addEventListener('keydown', (e) => {
+      // Escape: close whatever dialog is open, otherwise open settings.
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (document.querySelector('.modal.open:not(#start)')) closeAll();
+        else openSettings();
+        return;
+      }
       if ((e.target as HTMLElement).tagName === 'INPUT') return;
       if (document.querySelector('.modal.open')) return;
       if (e.code === 'Space') {

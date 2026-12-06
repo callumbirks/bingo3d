@@ -83,15 +83,13 @@
           <button id="btn-exit" class="link">Exit game</button>
         </div>
         <div class="console-toggles">
-          <label class="switch"><input type="checkbox" id="opt-sound" checked /><span>Sound</span></label>
-          <label class="switch"><input type="checkbox" id="opt-voice" checked /><span>Voice</span></label>
-          <label class="switch"><input type="checkbox" id="opt-nick" checked /><span>Nicknames</span></label>
-          <button id="btn-full" class="link" title="Fullscreen (F)">Fullscreen</button>
+          <button id="btn-settings" class="link">Settings</button><kbd class="key-hint kb-only">Esc</kbd>
         </div>
       </section>
     </footer>
 
     <div id="start" class="modal open">
+      <div class="start-stack">
       <div class="ticket-sheet">
         <section class="ts-main">
           <h1 class="wordmark big">Bingo Night</h1>
@@ -122,6 +120,44 @@
           </label>
           <button id="btn-start" class="secondary">Start the caller</button>
         </section>
+      </div>
+      <button id="st-settings" class="mini-ticket">
+        <span class="mt-main">Settings</span>
+        <span class="mt-stub"><span class="kb-only">Esc</span><span class="touch-only">Open</span></span>
+      </button>
+      </div>
+    </div>
+
+    <div id="modal-settings" class="modal">
+      <div class="panel settings-panel" role="dialog" aria-labelledby="settings-title">
+        <h2 id="settings-title">Settings</h2>
+        <section class="set-group">
+          <h3>Sound</h3>
+          <label class="slider-row"><span>Volume</span>
+            <input type="range" id="vol-master" min="0" max="100" step="1" />
+            <output id="vol-master-out"></output></label>
+          <label class="slider-row"><span>Caller voice</span>
+            <input type="range" id="vol-voice" min="0" max="100" step="1" />
+            <output id="vol-voice-out"></output></label>
+          <label class="slider-row"><span>Sound effects</span>
+            <input type="range" id="vol-fx" min="0" max="100" step="1" />
+            <output id="vol-fx-out"></output></label>
+        </section>
+        <section class="set-group">
+          <h3>Calling</h3>
+          <label class="set-check"><input type="checkbox" id="opt-nick" checked />
+            <span>Read out nicknames<small>"Legs eleven… 11" instead of just "11"</small></span></label>
+        </section>
+        <section class="set-group">
+          <h3>Display</h3>
+          <div class="set-row"><span>Fullscreen<small class="kb-only">Also with the F key</small></span>
+            <button id="btn-full" class="secondary">Go fullscreen</button></div>
+        </section>
+        <div class="modal-actions">
+          <span class="set-hint kb-only">Esc opens and closes settings</span>
+          <span class="spacer"></span>
+          <button data-close class="primary">Done</button>
+        </div>
       </div>
     </div>
 
