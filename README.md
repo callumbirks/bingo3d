@@ -30,17 +30,31 @@ memory, so restarting the server ends them.
 Fly.io, a VPS). It needs WebSockets and a single long-running process, not serverless functions.
 Friends on the same Wi-Fi can use `npm run dev` with the "Network" address it prints.
 
-## Caller voice (optional, about $0.20 once)
+## Caller voices (optional, about $0.20 each)
 
-By default the browser's built-in voice reads the calls ("Legs eleven... 11"). For a proper caller
-voice, generate the clips once with OpenRouter text-to-speech:
+Each caller voice is a pack of 182 clips in `public/voices/<pack>/`, generated once with OpenRouter
+text-to-speech. Every pack appears in Settings under **Caller voice** (chosen per device), next to
+"Browser voice (built in)". Anything missing falls back to the browser's voice.
 
 1. Copy `.env.example` to `.env` and set `OPENROUTER_API_KEY`.
-2. `npm run voices -- --dry-run` lists the 182 clips (about 2,100 characters).
-3. `npm run voices` writes them to `public/voice/`. Commit that folder so your deployment has it.
+2. `npm run voices -- --dry-run` lists the clips (about 2,100 characters).
+3. `npm run voices` writes the pack and adds it to `public/voices/index.json`. Commit both.
 
-The default is ElevenLabs v3 with the British "george" voice. Change it with `TTS_MODEL` / `TTS_VOICE`
-in `.env`, then run `npm run voices -- --force`. Your key is only used by this script, never by the site.
+To add another voice, set it in `.env` and run `npm run voices` again:
+
+```
+TTS_VOICE=daniel      # voice ID for the model (ElevenLabs: george, daniel, charlie, alice, ...)
+TTS_LABEL=Daniel      # name shown in Settings (default: the voice, capitalised)
+TTS_MODEL=elevenlabs/eleven-v4
+TTS_PACK=daniel-v4    # optional folder name, to keep two takes of the same voice
+```
+
+**The default voice** is the pack marked `"default": true` in `public/voices/index.json` (George to
+start with). Move that line to another pack to change it, or add `TTS_DEFAULT=1` when generating one.
+Everyone gets the default unless they pick a voice in Settings, so changing it reaches all of those
+players. Someone who picked a specific voice keeps it.
+
+`--force` regenerates an existing pack. Your key is only used by this script, never by the site.
 
 ## Deploying on Dokploy
 

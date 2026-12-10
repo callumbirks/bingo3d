@@ -1,5 +1,13 @@
 // All sound effects are synthesised with WebAudio, so no asset files are needed.
 
+/** A generated caller voice (see scripts/voices.ts). */
+export interface VoicePack {
+  id: string;
+  label: string;
+  /** The voice everyone gets unless they pick another one. */
+  default?: boolean;
+}
+
 export interface Volumes {
   master: number;
   voice: number;
@@ -18,17 +26,36 @@ export class Sfx {
   private lastClack = 0;
   /** 0..1 each. master scales everything; voice = the caller; effects = everything else. */
   private vol: Volumes = { master: 0.6, voice: 1, effects: 0.8 };
-  /** Pre-generated voice clips (public/voice/manifest.json); null = none, use the browser voice. */
+  /** The selected voice pack (public/voices/<id>/); null = use the browser's built-in voice. */
+  private pack: string | null = null;
+  /** Clips the selected pack has; null while loading or with no pack. */
   private clips: Set<string> | null = null;
   private clipCache = new Map<string, Promise<AudioBuffer | null>>();
 
-  constructor() {
-    fetch('/voice/manifest.json')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((m: { files?: string[] } | null) => {
-        if (m?.files?.length) this.clips = new Set(m.files);
-      })
-      .catch(() => {});
+  /** The voice packs that exist (public/voices/index.json). */
+  static async listVoices(): Promise<VoicePack[]> {
+    try {
+      const r = await fetch('/voices/index.json');
+      return r.ok ? ((await r.json()) as VoicePack[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Switch caller voice. 'browser' (or an unknown pack) uses the browser's own voice. */
+  async setVoicePack(id: string) {
+    this.pack = id === 'browser' ? null : id;
+    this.clips = null;
+    this.clipCache.clear();
+    if (!this.pack) return;
+    const want = this.pack;
+    try {
+      const r = await fetch(`/voices/${encodeURIComponent(want)}/manifest.json`);
+      const m = r.ok ? ((await r.json()) as { files?: string[] }) : null;
+      if (this.pack === want) this.clips = m?.files?.length ? new Set(m.files) : null;
+    } catch {
+      /* no pack: browser voice */
+    }
   }
 
   /** Must be called from a user gesture before sounds will play. */
@@ -350,7 +377,7 @@ export class Sfx {
   private clip(file: string): Promise<AudioBuffer | null> {
     let p = this.clipCache.get(file);
     if (!p) {
-      p = fetch(`/voice/${file}`)
+      p = fetch(`/voices/${encodeURIComponent(this.pack ?? '')}/${file}`)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
         .then((b) => this.ctx!.decodeAudioData(b))
         .catch(() => null);

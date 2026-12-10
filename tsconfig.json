@@ -10,5 +10,5 @@
     "isolatedModules": true,
     "noUnusedLocals": true
   },
-  "include": ["src", "server", "tests", "vite.config.ts"]
+  "include": ["src", "server", "tests", "scripts", "vite.config.ts"]
 }

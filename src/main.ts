@@ -20,6 +20,8 @@ interface Settings {
   volume: number; voiceVolume: number; fxVolume: number; nicknames: boolean; autoDelay: number;
   /** Caller-only mode's draw style (rooms keep theirs on the server). */
   drawStyle: DrawStyle;
+  /** A voice someone picked on this device (pack id or 'browser'); '' = follow the default. */
+  voicePack: string;
 }
 /** active = a caller-only game is in progress, so a refresh goes straight back to it. */
 interface Saved { mode: Mode; deck: string; called: number[]; active?: boolean }
@@ -55,7 +57,7 @@ class App {
   mode: Mode = 75;
   deck = randomDeckCode();
   called: number[] = [];
-  settings: Settings = { volume: 60, voiceVolume: 100, fxVolume: 80, nicknames: true, autoDelay: 8, drawStyle: 'reel' };
+  settings: Settings = { volume: 60, voiceVolume: 100, fxVolume: 80, nicknames: true, autoDelay: 8, drawStyle: 'reel', voicePack: '' };
   /** A caller-only (local) game is running. */
   private localActive = false;
   auto = false;
@@ -149,6 +151,37 @@ class App {
 
   private saveSettings() {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+  }
+
+  /** Fill the Caller voice picker from public/voices and load the chosen pack. */
+  private async setupVoicePicker() {
+    const s = this.settings;
+    const packs = await Sfx.listVoices();
+    const def = packs.find((p) => p.default) ?? packs[0];
+    const defaultId = def?.id ?? 'browser';
+    // A picked voice that has since been removed: go back to following the default.
+    if (s.voicePack && s.voicePack !== 'browser' && !packs.some((p) => p.id === s.voicePack)) s.voicePack = '';
+    const effective = () => s.voicePack || defaultId;
+    void this.sfx.setVoicePack(effective());
+    const sel = ui.$<HTMLSelectElement>('opt-voice-pack');
+    sel.innerHTML = [
+      ['', `Default (${def?.label ?? 'browser voice'})`],
+      ...packs.map((p) => [p.id, p.label]),
+      ['browser', 'Browser voice (built in)'],
+    ]
+      .map(([id, label]) => {
+        const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+        return `<option value="${esc(id)}">${esc(label)}</option>`;
+      })
+      .join('');
+    sel.value = s.voicePack;
+    sel.onchange = async () => {
+      s.voicePack = sel.value; // '' keeps following the default, whatever it becomes
+      this.saveSettings();
+      this.sfx.unlock();
+      await this.sfx.setVoicePack(effective());
+      this.sfx.say('call-11.mp3', 'Legs eleven... 11.'); // a sample of the new voice
+    };
   }
 
   private applyVolumes() {
@@ -740,6 +773,7 @@ class App {
     };
     chk('opt-delay').value = String(s.autoDelay);
     this.applyVolumes();
+    void this.setupVoicePicker();
 
     const localMode = ui.$<HTMLSelectElement>('st-local-mode');
     localMode.value = String(this.mode);

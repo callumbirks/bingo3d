@@ -1,4 +1,5 @@
 {
+  "label": "George",
   "model": "elevenlabs/eleven-v4",
   "voice": "george",
   "files": [
