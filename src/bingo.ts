@@ -187,6 +187,20 @@ export function dabsToGo(mode: Mode, grid: (number | null)[][], marked: Set<numb
   return pattern === 'Two lines' ? rows[0] + rows[1] : rows[0];
 }
 
+/**
+ * Numbers that would complete the pattern for this card if drawn next, judged on the
+ * numbers already called (not on dabs). Empty if the card has already won or is further away.
+ */
+export function winningNumbers(mode: Mode, grid: (number | null)[][], called: Set<number>, pattern: string): number[] {
+  if (dabsToGo(mode, grid, called, pattern) !== 1) return [];
+  const out: number[] = [];
+  for (const n of grid.flat()) {
+    if (n === null || called.has(n)) continue;
+    if (dabsToGo(mode, grid, new Set([...called, n]), pattern) === 0) out.push(n);
+  }
+  return out;
+}
+
 export function patternNames(mode: Mode): string[] {
   return mode === 75 ? ['Line', 'Four corners', 'Full house'] : ['One line', 'Two lines', 'Full house'];
 }

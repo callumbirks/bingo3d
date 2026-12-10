@@ -6,7 +6,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import {
   cardFromNumbers, cardNumbers, checkCard, fillRandom, patternNames, validatePicks, type Card, type Mode,
 } from '../src/bingo';
-import type { ClientMsg, ServerMsg, RoomState, PlayerInfo } from '../src/protocol';
+import type { ClientMsg, ServerMsg, RoomState, PlayerInfo, DrawStyle } from '../src/protocol';
 
 /** How long a draw "takes" (cage spin + reveal) before the ball counts as called and the next can start. */
 export const DRAW_LOCK_MS = Number(process.env.BINGO_DRAW_MS) || 15000;
@@ -37,6 +37,7 @@ interface Room {
   drawTimer: NodeJS.Timeout | null;
   autoTimer: NodeJS.Timeout | null;
   target: string;
+  drawStyle: DrawStyle;
   auto: boolean;
   autoDelay: number;
   winners: { name: string; pattern: string; ball: number }[];
@@ -86,6 +87,7 @@ function roomState(room: Room): RoomState {
     players,
     winners: room.winners,
     locked: room.called.length > 0 || room.pending !== null,
+    drawStyle: room.drawStyle,
   };
 }
 
@@ -143,10 +145,12 @@ function stopTimers(room: Room) {
   room.drawTimer = room.autoTimer = null;
 }
 
-function createRoom(mode: Mode): Room {
+const asStyle = (s: unknown): DrawStyle => (s === 'cage' ? 'cage' : 'reel');
+
+function createRoom(mode: Mode, drawStyle: DrawStyle): Room {
   const room: Room = {
     code: newCode(), mode, gameId: 1, hostId: '', players: new Map(), called: [], pending: null,
-    drawTimer: null, autoTimer: null, target: patternNames(mode)[0], auto: false, autoDelay: 8,
+    drawTimer: null, autoTimer: null, target: patternNames(mode)[0], drawStyle, auto: false, autoDelay: 8,
     winners: [], lastActive: Date.now(),
   };
   rooms.set(room.code, room);
@@ -185,7 +189,7 @@ function handle(ws: WebSocket, conn: { room?: Room; player?: Player }, msg: Clie
 
   if (msg.t === 'create' || msg.t === 'join') {
     let room: Room | undefined;
-    if (msg.t === 'create') room = createRoom(asMode(msg.mode));
+    if (msg.t === 'create') room = createRoom(asMode(msg.mode), asStyle(msg.drawStyle));
     else {
       room = rooms.get(String(msg.code ?? '').toUpperCase().trim());
       if (!room) return err('No room with that code. Check it and try again.');
@@ -274,6 +278,10 @@ function handle(ws: WebSocket, conn: { room?: Room; player?: Player }, msg: Clie
       room.autoDelay = Math.max(3, Math.min(120, Number(msg.delay) || 8));
       if (room.auto && room.pending === null) draw(room);
       else scheduleAuto(room);
+      sendState(room);
+      return;
+    case 'drawStyle':
+      room.drawStyle = asStyle(msg.style);
       sendState(room);
       return;
     case 'target':

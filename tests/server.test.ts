@@ -38,6 +38,10 @@ const host = new Client(); await host.ready;
 host.send({ t: 'create', name: 'Hana', mode: 75 }); await wait(80);
 const code = host.last('joined')!.code;
 check(/^[A-Z]{4}$/.test(code), `room created (${code})`);
+check(host.state?.room.drawStyle === 'reel', 'new rooms draw with the reel by default');
+host.send({ t: 'drawStyle', style: 'cage' }); await wait(50);
+check(host.state?.room.drawStyle === 'cage', 'host can switch to the cage');
+host.send({ t: 'drawStyle', style: 'reel' }); await wait(50);
 
 const pip = new Client(); await pip.ready;
 pip.send({ t: 'join', code, name: 'Pip' }); await wait(80);

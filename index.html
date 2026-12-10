@@ -27,6 +27,14 @@
       </div>
     </aside>
 
+    <div id="reel" aria-hidden="true">
+      <div class="reel-callout" id="reel-callout"></div>
+      <div class="reel-window">
+        <div class="reel-strip" id="reel-strip"></div>
+        <div class="reel-marker"></div>
+      </div>
+    </div>
+
     <div id="reveal" aria-live="assertive">
       <div id="reveal-num"></div>
       <div id="reveal-nick"></div>
@@ -66,6 +74,13 @@
       </section>
       <section id="controls" aria-label="Caller controls">
         <button id="btn-draw" class="draw-btn host-only">Draw a ball<kbd>Space</kbd></button>
+        <div class="console-row host-only">
+          <label for="opt-style">Draw with</label>
+          <select id="opt-style">
+            <option value="reel">The reel</option>
+            <option value="cage">The cage</option>
+          </select>
+        </div>
         <div class="console-row host-only online-only">
           <label for="opt-pattern">Playing for</label>
           <select id="opt-pattern"></select>

@@ -265,6 +265,25 @@ export class Sfx {
     setTimeout(() => this.crash(), 1060);
   }
 
+  /** Reel tick as a ball passes the marker. speed 0..1: fast ticks are higher and lighter. */
+  tick(speed: number) {
+    if (!this.ok) return;
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = 'square';
+    o.frequency.setValueAtTime(900 + speed * 1300, t);
+    o.frequency.exponentialRampToValueAtTime(320, t + 0.03);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 3200;
+    const g = ctx.createGain();
+    this.env(g, t, 0.16 - speed * 0.07, 0.001, 0.035);
+    o.connect(lp).connect(g).connect(this.fx);
+    o.start(t);
+    o.stop(t + 0.06);
+  }
+
   /** Dauber stamp on a card: soft thump + squish. */
   dab() {
     if (!this.ok) return;

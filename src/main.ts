@@ -10,11 +10,17 @@ import { ballColor, patternPhrase, randomDeckCode, spokenCall, type Mode } from 
 import { BALL_R, CAGE, CHUTE, PHYS, RACK, REVEAL_SPOT, CAM_WIDE, CAM_CLOSE } from './constants';
 import * as ui from './ui';
 import { Online } from './online';
+import { Reel, type ReelRun } from './reel';
+import type { DrawStyle } from './protocol';
 
-type Phase = 'idle' | 'spinning' | 'parking' | 'settling' | 'dooropen' | 'rolling' | 'revealing';
+type Phase = 'idle' | 'spinning' | 'parking' | 'settling' | 'dooropen' | 'rolling' | 'revealing' | 'reeling';
 
 /** Volumes are 0..100. Saved on their own, so they apply in caller mode and in rooms. */
-interface Settings { volume: number; voiceVolume: number; fxVolume: number; nicknames: boolean; autoDelay: number }
+interface Settings {
+  volume: number; voiceVolume: number; fxVolume: number; nicknames: boolean; autoDelay: number;
+  /** Caller-only mode's draw style (rooms keep theirs on the server). */
+  drawStyle: DrawStyle;
+}
 /** active = a caller-only game is in progress, so a refresh goes straight back to it. */
 interface Saved { mode: Mode; deck: string; called: number[]; active?: boolean }
 
@@ -40,11 +46,16 @@ class App {
   cage: Cage;
   sfx = new Sfx();
   confetti = new Confetti(ui.$<HTMLCanvasElement>('confetti'));
+  reel = new Reel(this.sfx);
+  /** How this game draws: set from settings (caller-only) or by the room (online). */
+  drawStyle: DrawStyle = 'reel';
+  /** Online: who's on the edge and which numbers are on my card, for the reel. */
+  reelContext: (() => Pick<ReelRun, 'mine' | 'hot' | 'me'>) | null = null;
 
   mode: Mode = 75;
   deck = randomDeckCode();
   called: number[] = [];
-  settings: Settings = { volume: 60, voiceVolume: 100, fxVolume: 80, nicknames: true, autoDelay: 8 };
+  settings: Settings = { volume: 60, voiceVolume: 100, fxVolume: 80, nicknames: true, autoDelay: 8, drawStyle: 'reel' };
   /** A caller-only (local) game is running. */
   private localActive = false;
   auto = false;
@@ -147,7 +158,12 @@ class App {
 
   // ------------------------------------------------------------ game setup
 
+  /** Bumped on every new game, so a draw still animating from the old game knows to stop. */
+  private drawToken = 0;
+
   newGame(mode: Mode, called: number[] = []) {
+    this.drawToken++;
+    document.body.classList.remove('reeling');
     for (const b of [...this.inCage, ...this.rack]) {
       if (b.body) this.world.removeRigidBody(b.body);
       disposeBall(b);
@@ -232,11 +248,17 @@ class App {
     this.startDraw(null);
   }
 
-  /** Run the cage sequence. forced = the number that must come out (online), or null for real physics. */
+  /** Run a draw. forced = the number that must come out (online), or null to let the game pick. */
   startDraw(forced: number | null) {
     if (this.busy || this.inCage.length === 0) return;
     if (forced !== null && !this.inCage.some((b) => b.n === forced)) return;
     clearTimeout(this.autoTimer);
+    if (this.drawStyle === 'reel') {
+      // Caller-only picks here; online the server already has.
+      const n = forced ?? this.inCage[crypto.getRandomValues(new Uint32Array(1))[0] % this.inCage.length].n;
+      void this.reelDraw(n);
+      return;
+    }
     this.forced = forced;
     this.setPhase('spinning');
     this.cage.spin();
@@ -265,8 +287,34 @@ class App {
     for (const n of called) if (!known.has(n)) this.silentCall(n);
   }
 
-  /** Mark a ball as called without the show (e.g. it was drawn while this tab was asleep). */
-  private silentCall(n: number) {
+  /** The case-opening draw: spin the reel to n, reveal it, then put the ball on the rack. */
+  private async reelDraw(n: number) {
+    const token = this.drawToken;
+    this.setPhase('reeling');
+    this.forced = n;
+    this.updateDrawButton();
+    document.body.classList.add('reeling');
+    this.cage.spin(); // the cage tumbles away in the background
+    const ctx = this.reelContext?.() ?? { mine: new Set<number>(), hot: new Map<number, string[]>() };
+    await this.reel.run({ mode: this.mode, target: n, pool: this.inCage.map((b) => b.n), ...ctx });
+    if (token !== this.drawToken) return this.reel.hide();
+    this.cage.park();
+    this.revealMoment(n, this.reel.markerPoint());
+    await new Promise((r) => setTimeout(r, 3200));
+    if (token !== this.drawToken) return this.reel.hide();
+    ui.hideReveal();
+    this.reel.hide();
+    document.body.classList.remove('reeling');
+    this.moveToRack(n);
+    this.forced = null;
+    this.setPhase('idle');
+    this.updateDrawButton();
+    this.scheduleAuto();
+    this.afterIdle();
+  }
+
+  /** Take ball n out of the cage and put it at the front of the rack. */
+  private moveToRack(n: number) {
     const b = this.inCage.find((x) => x.n === n);
     if (b) {
       if (b === this.ghost) this.ghost = null;
@@ -274,13 +322,18 @@ class App {
       disposeBall(b);
       this.inCage = this.inCage.filter((x) => x !== b);
     }
-    this.called = [...this.called, n];
     const mesh = createBallMesh(this.mode, n, this.stage.maxAniso);
     const ball: Ball = { n, mesh, body: null, prevVel: new THREE.Vector3() };
     this.stage.scene.add(mesh);
     this.shiftRack();
     this.placeInRack(ball, 0);
     this.rack.unshift(ball);
+  }
+
+  /** Mark a ball as called without the show (e.g. it was drawn while this tab was asleep). */
+  private silentCall(n: number) {
+    this.moveToRack(n);
+    this.called = [...this.called, n];
     ui.markBoard(this.called);
     ui.setCurrent(this.mode, this.called, this.settings.nicknames);
     this.updateDrawButton();
@@ -529,7 +582,7 @@ class App {
     }
   }
 
-  private revealMoment(n: number) {
+  private revealMoment(n: number, origin?: { x: number; y: number }) {
     this.called = [...this.called, n];
     this.save();
     this.sfx.crash();
@@ -540,8 +593,8 @@ class App {
     ui.setCurrent(this.mode, this.called, this.settings.nicknames);
     const sp = REVEAL_SPOT.clone().project(this.stage.camera);
     const rect = this.stage.renderer.domElement.getBoundingClientRect();
-    const x = rect.left + ((sp.x + 1) / 2) * rect.width;
-    const y = rect.top + ((1 - sp.y) / 2) * rect.height;
+    const x = origin?.x ?? rect.left + ((sp.x + 1) / 2) * rect.width;
+    const y = origin?.y ?? rect.top + ((1 - sp.y) / 2) * rect.height;
     const c = ballColor(this.mode, n);
     this.confetti.burst(x, y, 200, [c, c, '#ffd23f', '#ffffff', '#ff4f79', '#3bceac']);
     setTimeout(() => this.confetti.rain(80), 250);
@@ -676,6 +729,15 @@ class App {
     const s = this.settings;
     const chk = (id: string) => ui.$<HTMLInputElement>(id);
     chk('opt-nick').checked = s.nicknames;
+    this.drawStyle = s.drawStyle;
+    const style = ui.$<HTMLSelectElement>('opt-style');
+    style.value = s.drawStyle;
+    style.onchange = () => {
+      const v: DrawStyle = style.value === 'cage' ? 'cage' : 'reel';
+      if (this.online) return this.onlineCtl?.setDrawStyle(v);
+      s.drawStyle = this.drawStyle = v;
+      this.saveSettings();
+    };
     chk('opt-delay').value = String(s.autoDelay);
     this.applyVolumes();
 

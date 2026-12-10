@@ -1,10 +1,11 @@
 // Online rooms: lobby, the player's own card (dabbing + BINGO claims), number picker, host controls.
 import {
-  ballColor, CARD_SIZE, cardFromNumbers, dabsToGo, patternPhrase, columnCapacity, columnCount, columnOf, columnRange, fillRandom,
+  ballColor, CARD_SIZE, cardFromNumbers, dabsToGo, patternPhrase, winningNumbers, columnCapacity, columnCount, columnOf, columnRange, fillRandom,
   validatePicks, type Card, type Mode,
 } from './bingo';
 import type { Sfx } from './audio';
-import type { RoomState, ServerMsg } from './protocol';
+import type { DrawStyle, RoomState, ServerMsg } from './protocol';
+import type { ReelRun } from './reel';
 import { Net } from './net';
 import { $, toast } from './ui';
 
@@ -16,6 +17,8 @@ export interface AppApi {
   externalBusy: boolean;
   readonly busy: boolean;
   netDraw(n: number): void;
+  drawStyle: DrawStyle;
+  reelContext: (() => Pick<ReelRun, 'mine' | 'hot' | 'me'>) | null;
   syncFromServer(mode: Mode, gameId: number, called: number[]): void;
   celebrate(sub: string): void;
   updateDrawButton(): void;
@@ -102,6 +105,7 @@ export class Online {
     if (this.app.online) return;
     this.app.online = true;
     document.body.classList.add('online');
+    this.app.reelContext = () => this.reelContext();
     this.app.drawHandler = () => {
       if (this.isHost() && !this.room?.drawing) this.net.send({ t: 'draw' });
     };
@@ -204,6 +208,26 @@ export class Online {
     $('modal-win').classList.add('open');
   }
 
+  setDrawStyle(style: DrawStyle) {
+    this.net.send({ t: 'drawStyle', style });
+  }
+
+  /** For the reel: numbers on my card, and who would win with which number. */
+  private reelContext(): Pick<ReelRun, 'mine' | 'hot' | 'me'> {
+    const room = this.room;
+    const mine = new Set(this.you?.card ? this.you.card.grid.flat().filter((v): v is number => v !== null) : []);
+    const hot = new Map<number, string[]>();
+    if (room) {
+      const called = new Set(room.called);
+      for (const p of room.players) {
+        if (!p.card) continue;
+        const name = p.id === this.you?.id ? 'You' : p.name;
+        for (const n of winningNumbers(room.mode, p.card, called, room.target)) hot.set(n, [...(hot.get(n) ?? []), name]);
+      }
+    }
+    return { mine, hot, me: 'You' };
+  }
+
   /** Exit game, online: leave the room for good. The game carries on for everyone else. */
   exitRoom() {
     const others = (this.room?.players.length ?? 1) - 1;
@@ -290,6 +314,8 @@ export class Online {
     document.body.classList.toggle('host', room.hostId === you.id);
 
     this.app.externalBusy = room.drawing;
+    this.app.drawStyle = room.drawStyle;
+    $<HTMLSelectElement>('opt-style').value = room.drawStyle;
     this.app.syncFromServer(room.mode, room.gameId, room.called);
     this.app.updateDrawButton();
 

@@ -47,6 +47,8 @@ h1, h2, h3, p { margin: 0; }
 
 .wordmark { font-stretch: 125%; font-weight: 900; font-size: 26px; line-height: 1; letter-spacing: -0.01em; color: var(--bulb); }
 .hud { position: fixed; z-index: 10; transition: opacity 0.4s; }
+/* while the reel runs it takes the stage, but cards stay readable: watching your numbers go by is the point */
+body.reeling #topbar, body.reeling #current { opacity: 0.15; }
 body.cinematic .hud:not(#desk) { opacity: 0.1; }
 
 /* ---------- controls, shared ---------- */
@@ -95,6 +97,70 @@ input, select { font: inherit; color: inherit; min-width: 0; }
   width: 27px; height: 27px; border-radius: 50%; display: grid; place-items: center;
   font-size: 11px; font-weight: 750; color: #161616; background: #fff; box-shadow: inset 0 0 0 3px var(--c);
 }
+
+/* ---------- the reel ---------- */
+#reel {
+  position: fixed; left: 0; right: 0; top: 0; bottom: var(--desk-h, 0px); z-index: 24; pointer-events: none;
+  display: none; flex-direction: column; justify-content: center; align-items: stretch; gap: 18px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(6, 16, 19, 0.55), rgba(6, 16, 19, 0.85));
+  opacity: 0; transition: opacity 0.35s;
+}
+#reel.on { display: flex; animation: reel-in 0.35s forwards; }
+#reel.out { animation: reel-out 0.45s forwards; }
+@keyframes reel-in { to { opacity: 1; } }
+@keyframes reel-out { from { opacity: 1; } to { opacity: 0; } }
+.reel-callout {
+  min-height: 1.2em; text-align: center; font-stretch: 112%; font-weight: 850; font-size: clamp(20px, 2.6vw, 32px);
+  line-height: 1.25; color: var(--bulb); text-shadow: 0 0 22px rgba(255, 180, 60, 0.55);
+}
+#reel.edge .reel-callout { animation: callout-pulse 0.9s ease-in-out infinite; }
+@keyframes callout-pulse { 50% { opacity: 0.6; } }
+.reel-window {
+  --cell: 124px; position: relative; height: calc(var(--cell) + 46px); overflow: hidden;
+  background: var(--board); border-block: 3px solid var(--rail);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8), 0 20px 50px rgba(0, 0, 0, 0.5);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+}
+#reel.shake .reel-window { animation: reel-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+@keyframes reel-shake {
+  10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-7px); } 40%, 60% { transform: translateX(7px); }
+}
+.reel-strip { position: absolute; left: 0; top: 0; bottom: 0; display: flex; align-items: center; will-change: transform; }
+.rb { width: var(--cell); flex: none; display: grid; place-items: center; position: relative; padding-top: 14px; }
+.rb-ball {
+  width: calc(var(--cell) - 22px); aspect-ratio: 1; border-radius: 50%; position: relative;
+  display: grid; place-items: center; align-content: center;
+  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.6), transparent 30%), var(--c);
+  box-shadow: inset -8px -12px 18px rgba(0, 0, 0, 0.38); transition: transform 0.25s, box-shadow 0.25s;
+}
+.rb-ball::before { content: ''; position: absolute; inset: 22%; border-radius: 50%; background: #fff; }
+.rb-ball i, .rb-ball b { position: relative; color: #161616; line-height: 0.95; font-style: normal; font-stretch: 112%; font-weight: 850; }
+.rb-ball i { font-size: 13px; }
+.rb-ball b { font-size: 34px; }
+/* on your card: dabber-blue ring */
+.rb.mine .rb-ball { box-shadow: inset -8px -12px 18px rgba(0, 0, 0, 0.38), 0 0 0 4px #4d7dff, 0 0 18px rgba(77, 125, 255, 0.7); }
+/* would win for someone: gold, with their name */
+.rb.hot .rb-ball { box-shadow: inset -8px -12px 18px rgba(0, 0, 0, 0.38), 0 0 0 4px var(--bulb), 0 0 26px rgba(255, 180, 60, 0.9); }
+.rb-tag {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%); white-space: nowrap; max-width: calc(var(--cell) + 30px);
+  overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 800; color: #2a0d00; background: var(--bulb);
+  padding: 1px 7px; border-radius: 3px; z-index: 1;
+}
+.rb.under .rb-ball { transform: scale(1.06); }
+.rb.win .rb-ball { transform: scale(1.18); box-shadow: inset -8px -12px 18px rgba(0, 0, 0, 0.38), 0 0 0 4px #fff, 0 0 40px 6px var(--c); }
+.reel-marker {
+  position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; transform: translateX(-50%);
+  background: var(--bulb); box-shadow: 0 0 14px rgba(255, 180, 60, 0.9);
+}
+.reel-marker::before, .reel-marker::after {
+  content: ''; position: absolute; left: 50%; transform: translateX(-50%); border: 11px solid transparent;
+}
+.reel-marker::before { top: 0; border-top-color: var(--bulb); }
+.reel-marker::after { bottom: 0; border-bottom-color: var(--bulb); }
+#reel.done .reel-marker { animation: marker-flash 0.5s 2; }
+@keyframes marker-flash { 50% { background: #fff; box-shadow: 0 0 30px #fff; } }
 
 /* ---------- reveal + win ---------- */
 #reveal { position: fixed; left: 0; right: 0; bottom: calc(var(--desk-h, 0px) + 5vh); z-index: 26; text-align: center; pointer-events: none; opacity: 0; }
@@ -472,6 +538,12 @@ body.online #cur-num { font-size: 23px; }
   #others { overflow: visible; -webkit-mask-image: none !important; mask-image: none !important; }
   .draw-btn kbd { display: none; }
   #reveal { bottom: auto; top: 16vh; }
+  #reel { position: fixed; top: 0; bottom: auto; height: 42vh; gap: 10px; }
+  .reel-window { --cell: 84px; }
+  .rb-ball b { font-size: 24px; }
+  .rb-ball i { font-size: 10px; }
+  .rb-tag { font-size: 10px; }
+  .reel-callout { font-size: 17px; }
   #reveal-num { font-size: 21vw; }
   #reveal-nick { font-size: 5.5vw; }
   body.cinematic .hud { opacity: 1; }
